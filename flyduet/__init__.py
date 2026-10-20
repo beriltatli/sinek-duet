@@ -1,5 +1,5 @@
-"""Sinek Duet: connectome-based fly song/dance model (MaleCNS v1.0)."""
-__version__ = "0.5.0"
+"""Sinek Duet: connectome-based fly song/dance model (MaleCNS v1.0; female jury: FlyWire 783)."""
+__version__ = "0.6.0"
 
 
 def score_song(path, jury="male", **kw):

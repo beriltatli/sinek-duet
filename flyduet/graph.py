@@ -8,9 +8,11 @@ from . import data
 
 
 class Connectome:
-    def __init__(self, mmap=False):
-        self.neurons = data.load_neurons()
-        self.pre, self.post, self.w = data.load_edges(mmap=mmap)
+    """MaleCNS by default; pass `neurons` and `edges` for another connectome with the same columns (FlyWire 783)."""
+
+    def __init__(self, mmap=False, neurons=None, edges=None):
+        self.neurons = data.load_neurons() if neurons is None else neurons
+        self.pre, self.post, self.w = data.load_edges(mmap=mmap) if edges is None else edges
         self.type = self.neurons["type"].fillna("untyped:" + self.neurons["superclass"]).to_numpy()
         self.n = len(self.neurons)
         self.tcode, self.tnames = pd.factorize(self.type)

@@ -1,4 +1,4 @@
-"""score_song(): a song file -> model readout timeline.json + answer songs, cached on Drive.
+"""score_song(): a song file -> model readout timeline.json + answer songs (+ the female jury), cached on Drive.
 
 Process first, play later: a 20 s segment (the loudest 20 s, a simple stand-in for the chorus, unless
 `start_s` is given) is encoded into JO spikes and simulated; the results go to
@@ -49,6 +49,7 @@ LABELS = {
     "answer.waveform": "design: synthetic pulses (170 Hz) and sine (160 Hz); beatbox mode is musicalized",
     "song.tempo/key": "signal processing of the user's audio (not the fly model)",
     "character": "design: bars, mood card and speech bubbles built on the model outputs above (see bar_labels)",
+    "female": "jury='both': the FlyWire 783 female brain hears answer_fly.wav (see flyduet.female.LABELS)",
 }
 
 
@@ -133,10 +134,27 @@ def _load_sim(p):
 
 def score_song(path, jury="male", dur_s=SEGMENT_S, start_s=None, preset="stable", vf=True, dt=0.5, trials=10,
                force=False, cfg=None, enc=None, out_dir=None):
-    """Score one song. jury: "male" (MaleCNS). "female"/"both" need the Stage 6 female connectome.
+    """Score one song. jury: "male" = the MaleCNS male hears the song (timeline.json + answer songs);
+    "female" = the FlyWire 783 female brain hears the song itself (female.json, see female.score_female);
+    "both" = the male's timeline plus the female hearing the male's answer song (timeline["female"]).
     vf: True = calibrated virtual-female rate for the preset (Stage 3), False = off, or a rate in Hz."""
-    if jury != "male":
-        raise NotImplementedError("female jury (FlyWire 783) is Stage 6 and not built yet; use jury='male'")
+    if jury not in ("male", "female", "both"):
+        raise ValueError(f"jury must be 'male', 'female' or 'both', not {jury!r}")
+    if jury == "female":
+        from . import female
+        return female.score_female(path, dur_s=dur_s, start_s=start_s, preset=preset, dt=dt, trials=trials,
+                                   force=force)
+    tl, out = _score_male(path, dur_s, start_s, preset, vf, dt, trials, force, cfg, enc, out_dir)
+    if jury == "both" and ("female" not in tl or force):
+        from . import female
+        tl["female"] = female.judge_answer(out, tl, preset=preset, dt=dt, trials=trials, force=force)
+        (out / "timeline.json").write_text(json.dumps(_jsonable(tl)))
+        print(f"[ok] {out.name}/timeline.json: female verdict {tl['female']['verdict']['decision']}")
+    return tl
+
+
+def _score_male(path, dur_s, start_s, preset, vf, dt, trials, force, cfg, enc, out_dir):
+    """The male part of score_song. Returns (timeline, its directory)."""
     path = Path(path)
     cfg = cfg or readout.ReadoutConfig()
     enc = enc or audio.EncoderConfig()
@@ -150,7 +168,7 @@ def score_song(path, jury="male", dur_s=SEGMENT_S, start_s=None, preset="stable"
     tl_p = out / "timeline.json"
     if tl_p.exists() and not force:
         print(f"[skip] {out.name}/timeline.json exists")
-        return json.loads(tl_p.read_text())
+        return json.loads(tl_p.read_text()), out
 
     fs = enc.fs
     x = audio.load_audio(path, fs=fs)[:, 0]
@@ -193,7 +211,7 @@ def score_song(path, jury="male", dur_s=SEGMENT_S, start_s=None, preset="stable"
                  "segment_rule": rule, "tempo_bpm": tem["bpm"], "tempo_confidence": tem["confidence"],
                  "beats_s": tem["beats_s"], "key": k["key"], "key_confidence": k["confidence"],
                  "tonic_hz": k["tonic_hz"]},
-        "model": {"connectome": "MaleCNS v1.0 (Berg et al. 2026)", "jury": jury, "preset": preset, "dt_ms": dt,
+        "model": {"connectome": "MaleCNS v1.0 (Berg et al. 2026)", "jury": "male", "preset": preset, "dt_ms": dt,
                   "trials": trials, "seed": net.cfg.seed, "sim_wall_s": round(sim["wall_s"], 1),
                   "virtual_female": {"on": vf_hz > 0, "rate_hz": vf_hz,
                                      "inputs": ["ppk23 GRNs", "ppk25 GRNs", "LC10a"]},
@@ -226,4 +244,4 @@ def score_song(path, jury="male", dur_s=SEGMENT_S, start_s=None, preset="stable"
     tl["character"] = character.build(tl, max(3 * base["pop_mean"], float(np.max(sim["pop_win"]))))
     tl_p.write_text(json.dumps(_jsonable(tl)))
     print(f"[ok] {out.name}/timeline.json ({sim['wall_s']:.1f} s simulated wall time)")
-    return json.loads(tl_p.read_text())
+    return json.loads(tl_p.read_text()), out

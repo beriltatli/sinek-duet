@@ -31,6 +31,7 @@ FIXES = {
     "same_type_gain": "gain on synapses between neurons of the same type (1 = off)",
     "fanin_cap": "scale a neuron's input by (cap/total_in)^fanin_power when total_in > cap (0 = off)",
     "path_gains": "per-superclass pathway gains, e.g. descending -> VNC (empty = off)",
+    "type_gains": "gain on the outgoing synapses of cell types matching a regex, e.g. the female JO (empty = off)",
 }
 
 
@@ -63,6 +64,7 @@ class SimConfig:
     fanin_cap: float = 0.0
     fanin_power: float = 0.5
     path_gains: tuple = ()  # ((pre superclass regex, post superclass regex, gain), ...)
+    type_gains: tuple = ()  # ((pre type regex, gain), ...)
 
     def label(self):
         return "dt{:g}".format(self.dt)
@@ -81,6 +83,7 @@ def preset(name, **over):
     d = asdict(PRESETS[name])
     d.update(over)
     d["path_gains"] = tuple(tuple(p) for p in d["path_gains"])
+    d["type_gains"] = tuple(tuple(p) for p in d["type_gains"])
     return SimConfig(**d)
 
 
@@ -118,6 +121,11 @@ def edge_weights(neurons, pre, post, w, cfg):
             mp = np.array([bool(re.search(rx_pre, x)) for x in sc])
             mq = np.array([bool(re.search(rx_post, x)) for x in sc])
             n = np.where(mp[pre] & mq[post], n * g, n)
+    if cfg.type_gains:
+        t = neurons["type"].fillna("").astype(str).to_numpy()
+        for rx, g in cfg.type_gains:
+            mp = np.array([bool(re.search(rx, x)) for x in t])
+            n = np.where(mp[pre], n * g, n)
     return (n * neuron_signs(neurons, cfg)[pre] * cfg.w_syn).astype(np.float32)
 
 

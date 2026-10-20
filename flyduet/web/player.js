@@ -12,10 +12,13 @@ const MOVE_TR = {
 const SPEED = 0.12;          // walk / moonwalk speed, stage widths per second (design)
 const LISTEN_DANCE = 0.3;    // "Müzik Hissi" above this: the idle fly grooves (design)
 const TIRED = 0.12;          // "Yaşam Enerjisi" below this: tired pose (design)
+const FINALE_S = 4.5;        // the female's verdict scene after the song (design)
+const HEARTS = 5;            // heart meter pips above the female (design)
 
 const $ = (id) => document.getElementById(id);
 const S = { songs: [], tl: null, sheet: null, female: null, ctx: null, buf: {}, src: [], t0: 0, pos: 0,
-            playing: false, entry: null, xs: null, face: null, brain: null, brainImg: null, scoresBg: null };
+            playing: false, entry: null, xs: null, face: null, brain: null, brainImg: null, scoresBg: null,
+            fem: null };
 
 // ------------------------------------------------------------------ loading --
 async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
@@ -97,7 +100,7 @@ async function ownFile(e) {
 function play() {
   if (!S.buf.song) return;
   S.ctx.resume();
-  const dur = S.tl.t_s.length * S.tl.window_ms / 1000;
+  const dur = songDur();
   if (S.pos >= dur - 0.05) S.pos = 0;
   const at = S.ctx.currentTime + 0.08;
   const song = S.ctx.createBufferSource();
@@ -115,11 +118,13 @@ function play() {
     a.start(at, S.pos);
     S.src.push(a);
   }
-  song.onended = () => { if (S.playing && now() >= dur - 0.1) { pause(); S.pos = 0; } };
+  song.onended = () => { if (S.playing && !S.fem && now() >= dur - 0.1) { pause(); S.pos = 0; } };
   S.t0 = at - S.pos;
   S.playing = true;
   $("play").textContent = "⏸ Durdur";
 }
+
+function songDur() { return S.tl.t_s.length * S.tl.window_ms / 1000; }
 
 function pause() {
   if (S.playing) S.pos = now();
@@ -155,7 +160,11 @@ function prepare() {
   buildTable();
   drawScoresBg();
   const vf = tl.model.virtual_female;
-  if (S.femaleSprite) S.femaleSprite.visible = !!vf.on;
+  S.fem = tl.female || null;
+  if (S.femaleSprite) S.femaleSprite.visible = !!vf.on || !!S.fem;
+  if (S.femaleLabel) S.femaleLabel.text = S.fem ? (vf.on ? "sanal dişi + dişi jüri" : "dişi jüri") : "sanal dişi";
+  $("jury-note").classList.toggle("hidden", !S.fem);
+  buildJury();
   $("sci-model").textContent =
     `Model: ${tl.model.connectome}, ön ayar ${tl.model.preset}, dt ${tl.model.dt_ms} ms, ${tl.model.trials} deneme, ` +
     `tohum ${tl.model.seed}. Sanal dişi: ${vf.on ? "açık, " + vf.rate_hz + " Hz (" + vf.inputs.join(", ") + ")" : "kapalı"}. ` +
@@ -198,8 +207,32 @@ function buildTable() {
   rows.push(["Ruh hâli kartı, konuşma balonları", "çubuklardan ve olaylardan kurallarla", "tasarım"]);
   rows.push(["Karakterin görüntüsü", "yapay zekâyla üretilmiş çizimler", "tasarım"]);
   rows.push(["Tempo ve ton", "şarkının sinyal işlemesi", "model değil"]);
+  if (tl.female) {
+    const v = tl.female.verdict;
+    rows.push(["Dişinin kalpleri (♥)", "FlyWire 783 dişi beyni erkeğin cevap şarkısını dinliyor: vpoEN, pC1a-e, " +
+               "vpoDN z (sessizliğe göre)", "ölçülen (model), kalp ölçeği tasarım"]);
+    rows.push(["Dişinin kararı", `${v.rule} · bu şarkıda: ${v.because}`, "kural tasarım, skor ölçülen (model)"]);
+    rows.push(["Dişinin kabulünün kapsamı", tl.female.model.scope, "sınır"]);
+  }
   $("sci-table").innerHTML = rows.map(([a, b, k]) =>
     `<tr><td>${a}</td><td>${b}</td><td class="${/ölçülen|literatür/.test(k) ? "m" : "d"}">${k}</td></tr>`).join("");
+}
+
+function buildJury() {
+  const box = $("sci-jury"), tl = S.tl, f = tl.female;
+  if (!f) { box.innerHTML = ""; return; }
+  const m = (a) => a.reduce((x, y) => x + y, 0) / a.length, mx = (a) => Math.max(...a);
+  const r = (a) => `${m(a).toFixed(1)} / ${mx(a).toFixed(1)}`;
+  const DEC = { accept: "kabul ♥", reject: "ret" };
+  box.innerHTML =
+    "<tr><th></th><th>Erkek (MaleCNS)</th><th>Dişi (FlyWire 783)</th></tr>" +
+    `<tr><td>Dinledi</td><td>şarkının kendisi</td><td>erkeğin cevap şarkısı</td></tr>` +
+    `<tr><td>Dinleme skoru (ort / en yüksek z)</td><td>${r(tl.scores.listen)}</td><td>${r(f.scores.listen)}</td></tr>` +
+    `<tr><td>Kur / alıcılık (ort / en yüksek z)</td><td>${r(tl.scores.court)}</td><td>${r(f.scores.receptivity)}</td></tr>` +
+    `<tr><td>Çıkış</td><td>şarkı motoru en fazla ${tl.answer.sing_rule.max_song_motor_z} z</td>` +
+    `<td>vpoDN en fazla ${mx(f.scores.vpoDN).toFixed(1)} z</td></tr>` +
+    `<tr><td>Sonuç</td><td>${tl.answer.fraction.quiet >= 0.99 ? "şarkı söylemedi" : "şarkı söyledi"}</td>` +
+    `<td>${DEC[f.verdict.decision]}</td></tr>`;
 }
 
 // ------------------------------------------------------------------- stage --
@@ -225,7 +258,16 @@ async function initStage() {
   S.app.stage.addChild(S.notes);
   S.femaleLabel = new PIXI.Text("sanal dişi", { fill: "#ff9cc6", fontSize: 13, fontFamily: "Trebuchet MS" });
   S.app.stage.addChild(S.femaleLabel);
-  S.app.ticker.add(() => { if (S.ready) render(now()); });
+  S.hearts = new PIXI.Text("", { fill: "#ff6f9e", fontSize: 20, fontFamily: "Trebuchet MS" });
+  S.app.stage.addChild(S.hearts);
+  S.burstBox = new PIXI.Container();
+  S.app.stage.addChild(S.burstBox);
+  S.app.ticker.add(() => {
+    if (!S.ready) return;
+    const t = now();
+    if (S.playing && S.fem && t >= songDur() + FINALE_S) { pause(); S.pos = 0; }
+    render(S.playing || !S.fem ? t : Math.min(t, songDur() + FINALE_S));
+  });
 }
 
 function drawBackground(W, H, music) {
@@ -294,23 +336,41 @@ function render(t) {
   if (clip.name === "dance") { y -= Math.abs(Math.sin(t * Math.PI * (tl.song.tempo_bpm || 120) / 60)) * 6; }
   S.fly.skew.x = clip.name === "sing" ? Math.sin(t * 2 * Math.PI * 9) * 0.04 : 0;
   S.fly.position.set(x, y);
+  const fin = S.fem && t >= songDur() ? t - songDur() : null;
   if (S.femaleSprite) {
     const fs = (H * 0.55) / S.femaleSprite.texture.height;
-    S.femaleSprite.scale.set(-fs, fs);
-    S.femaleSprite.position.set(W * 0.86, groundY + 4);
+    let fx = W * 0.86, away = false;
+    if (fin !== null && S.fem.verdict.decision !== "accept") {  // design: she turns away and leaves
+      away = fin > 0.6;
+      fx += Math.max(0, fin - 0.9) * W * 0.12;
+    }
+    S.femaleSprite.scale.set(away ? fs : -fs, fs);
+    S.femaleSprite.position.set(fx, groundY + 4);
+    S.femaleSprite.alpha = away ? Math.max(0, 1 - (fin - 0.9) / 3) : 1;
     S.femaleLabel.visible = S.femaleSprite.visible;
-    S.femaleLabel.position.set(W * 0.80, groundY - H * 0.6);
-  } else S.femaleLabel.visible = false;
+    S.femaleLabel.position.set(fx - W * 0.06, groundY - H * 0.6);
+    S.femaleLabel.alpha = S.femaleSprite.alpha;
+    S.hearts.visible = !!S.fem && S.femaleSprite.visible;
+    if (S.fem) {
+      const k = Math.round((S.fem.heart[w] || 0) * HEARTS);
+      S.hearts.text = "♥".repeat(k) + "♡".repeat(HEARTS - k);
+      S.hearts.position.set(fx - W * 0.06, groundY - H * 0.66);
+      S.hearts.alpha = S.femaleSprite.alpha;
+    }
+  } else { S.femaleLabel.visible = false; S.hearts.visible = false; }
+  burst(fin, W, H, groundY);
   notes(t, w, x, y - H * 0.55);
   // HUD
   const mode = tl.answer.modes[w];
-  $("now").textContent = `${t.toFixed(1)} s · ${MOVE_TR[clip.label] || clip.label}` +
-    (clip.label === "listen" || clip.label === "idle" || clip.label === "tired" ? " (tasarım)" : "") +
-    (mode !== "quiet" ? ` · şarkı: ${mode}` : "");
+  $("now").textContent = fin !== null
+    ? `Dişinin kararı: ${S.fem.verdict.decision === "accept" ? "kabul" : "ret"} (karar kuralı tasarım)`
+    : `${t.toFixed(1)} s · ${MOVE_TR[clip.label] || clip.label}` +
+      (clip.label === "listen" || clip.label === "idle" || clip.label === "tired" ? " (tasarım)" : "") +
+      (mode !== "quiet" ? ` · şarkı: ${mode}` : "");
   bars(w);
-  mood(c.mood[w]);
-  bubble(t);
-  $("progress-bar").style.width = `${(100 * t) / (n * win)}%`;
+  mood(fin !== null && S.fem.verdict.decision === "accept" ? "aska-doyamiyorum" : c.mood[w]);
+  bubble(t, fin);
+  $("progress-bar").style.width = `${Math.min(100, (100 * t) / (n * win))}%`;
   if (!$("science-panel").classList.contains("hidden")) science(t, w, clip);
 }
 
@@ -347,8 +407,25 @@ function mood(id) {
   $("mood-title").textContent = card.title + " (ruh hâli: tasarım)";
 }
 
-function bubble(t) {
-  const b = S.tl.character.bubbles.find((b) => t >= b.t && t < b.t + b.dur);
+function burst(fin, W, H, groundY) {
+  // design: hearts rise around the female when she accepts
+  const on = fin !== null && !!S.femaleSprite && S.femaleSprite.visible && S.fem.verdict.decision === "accept";
+  if (on && S.burstBox.children.length < 40 && Math.random() < 0.5) {
+    const h = new PIXI.Text("♥", { fill: "#ff6f9e", fontSize: 18 + Math.random() * 18 });
+    h.position.set(W * (0.72 + Math.random() * 0.22), groundY - H * (0.2 + Math.random() * 0.35));
+    h.born = performance.now();
+    S.burstBox.addChild(h);
+  }
+  for (const h of [...S.burstBox.children]) {
+    const age = (performance.now() - h.born) / 1000;
+    h.y -= 0.8; h.alpha = Math.max(0, 1 - age / 2);
+    if (age > 2 || !on) { S.burstBox.removeChild(h); h.destroy(); }
+  }
+}
+
+function bubble(t, fin) {
+  const b = fin != null ? { text: S.fem.verdict.text, because: S.fem.verdict.because }
+    : S.tl.character.bubbles.find((b) => t >= b.t && t < b.t + b.dur);
   const el = $("bubble");
   el.classList.toggle("hidden", !b);
   if (b) { el.querySelector(".text").textContent = b.text; el.querySelector(".why").textContent = "çünkü: " + b.because; }
@@ -359,15 +436,17 @@ function drawScoresBg() {
   const cv = $("sci-scores"), g = cv.getContext("2d"), tl = S.tl;
   const W = cv.width, H = cv.height, n = tl.t_s.length;
   const series = [["listen", "#6fb7ff", "dinleme"], ["court", "#ff6fae", "kur"], ["song_motor", "#f2c14e", "şarkı motoru"]];
+  const val = (k) => (k === "female" ? tl.female.scores.receptivity : tl.scores[k]);
+  if (tl.female) series.push(["female", "#c79bff", "dişi alıcılık"]);
   let lo = -2, hi = 5;
-  for (const [k] of series) for (const v of tl.scores[k]) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (const [k] of series) for (const v of val(k)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   hi = Math.min(hi, 60);
   g.clearRect(0, 0, W, H);
   const y = (v) => H - 22 - ((Math.min(v, hi) - lo) / (hi - lo)) * (H - 34);
   g.strokeStyle = "#444"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(W, y(0)); g.stroke();
   series.forEach(([k, col, name], i) => {
     g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath();
-    tl.scores[k].forEach((v, j) => { const xx = (j / n) * W; j ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); });
+    val(k).forEach((v, j) => { const xx = (j / n) * W; j ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); });
     g.stroke();
     g.fillStyle = col; g.font = "12px sans-serif"; g.fillText(name, 8 + i * 110, 14);
   });
@@ -385,7 +464,7 @@ function drawScoresBg() {
 function science(t, w, clip) {
   const tl = S.tl, cv = $("sci-scores"), g = cv.getContext("2d");
   if (S.scoresBg) g.putImageData(S.scoresBg, 0, 0);
-  const xx = (t / (tl.t_s.length * tl.window_ms / 1000)) * cv.width;
+  const xx = Math.min(1, t / songDur()) * cv.width;
   g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, cv.height); g.stroke();
   // current move and the neurons that chose it
   const seg = tl.moves.find((m) => t >= m.t0 && t < m.t1) || { move: "idle" };

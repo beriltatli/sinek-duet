@@ -59,13 +59,14 @@ class ReadoutConfig:
 
 
 # ------------------------------------------------------------------ simulate --
-def simulate(net, R, cfg, idx=None, rates=None, vf_hz=0.0, trials=10, dur_ms=None, sides=None):
+def simulate(net, R, cfg, idx=None, rates=None, vf_hz=0.0, trials=10, dur_ms=None, sides=None, names=None):
     """Run the network on a JO rate array (or silence) after `warmup_ms` of silence.
 
     Returns per-role arrays without the warm-up: counts_5ms [bins, roles] (summed over neurons and trials),
     rate_win [windows, roles] (Hz per neuron, mean over trials), side-split rates for the turn roles and the
-    whole-network rate per window."""
-    names = [k for k in RECORD if len(net.local(R[k]))]
+    whole-network rate per window. `names`: the roles to record (default RECORD; roles without neurons are
+    skipped)."""
+    names = [k for k in (names or RECORD) if k in R and len(net.local(R[k]))]
     locs = [net.local(R[k]) for k in names]
     rec = np.concatenate(locs)
     bounds = np.cumsum([0] + [len(l) for l in locs])

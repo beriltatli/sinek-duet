@@ -36,9 +36,9 @@ NEURON_FILTER = "superclass notna"
 
 
 # ---------------------------------------------------------------- download --
-def remote_info(name):
+def remote_info(name, base=BASE_URL):
     """Size and GCS md5 (from x-goog-hash) via a HEAD request (curl, like the download)."""
-    out = subprocess.run(["curl", "-sSI", "--fail", "--retry", "3", BASE_URL + name],
+    out = subprocess.run(["curl", "-sSI", "--fail", "--retry", "3", base + name],
                          capture_output=True, text=True, check=True).stdout
     size, md5 = None, None
     for line in out.splitlines():

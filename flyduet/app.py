@@ -144,13 +144,17 @@ def zip_player(src=paths.PLAYER, dest=None):
 _SERVERS = {}
 
 
+class _QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *a):  # keep request logs out of the notebook cells
+        pass
+
+
 def serve(directory=paths.PLAYER, port=8000):
     """Serve a player folder over HTTP in a background thread (idempotent per port)."""
     if port in _SERVERS:
         _SERVERS[port].shutdown()
         _SERVERS[port].server_close()
-    handler = partial(SimpleHTTPRequestHandler, directory=str(directory))
-    handler.log_message = lambda *a, **k: None
+    handler = partial(_QuietHandler, directory=str(directory))
     srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     _SERVERS[port] = srv
@@ -165,12 +169,15 @@ def colab_preview(song_id=None, port=8000, height=980, directory=paths.PLAYER):
 
 # ----------------------------------------------------------------- science --
 def science_figure(tl):
-    """Bilim modu: scores, chosen moves, dance-role z and the answer song mode."""
+    """Bilim modu: scores, chosen moves, dance-role z, the answer song mode and (jury "both") the female."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     t = np.array(tl["t_s"])
-    fig, ax = plt.subplots(3, 1, figsize=(11, 7.5), sharex=True, gridspec_kw={"height_ratios": [2, 2, 0.6]})
+    fem = tl.get("female")
+    ratios = [2, 2, 0.6] + ([2] if fem else [])
+    fig, ax = plt.subplots(len(ratios), 1, figsize=(11, 2.6 * sum(ratios) / 1.55), sharex=True,
+                           gridspec_kw={"height_ratios": ratios})
     for k, c, name in (("listen", "C0", "dinleme"), ("court", "C3", "kur"), ("song_motor", "C1", "şarkı motoru")):
         ax[0].plot(t, tl["scores"][k], color=c, lw=1, label=name)
     ax[0].axhline(0, color="k", lw=0.5)
@@ -190,6 +197,16 @@ def science_figure(tl):
         ax[2].axvline(e, color="k", lw=1.5)
     ax[2].set_yticks([])
     ax[2].set_xlabel("s (çizgi = Giant Fiber irkilmesi)")
+    if fem:
+        for k, c, name in (("listen", "C0", "dişi dinleme"), ("receptivity", "C3", "alıcılık (vpoEN, pC1, vpoDN)"),
+                           ("vpoDN", "C1", "vpoDN")):
+            ax[3].plot(t[: len(fem["scores"][k])], fem["scores"][k], color=c, lw=1, label=name)
+        ax[3].axhline(0, color="k", lw=0.5)
+        v = fem["verdict"]
+        ax[3].set_ylabel("dişi z\n(sessizliğe göre)")
+        ax[3].set_title(f"Dişi jüri (FlyWire 783) erkeğin cevap şarkısını dinliyor -> "
+                        f"{'kabul' if v['decision'] == 'accept' else 'ret'}: {v['because']}", fontsize=9)
+        ax[3].legend(fontsize=8, ncol=3)
     fig.tight_layout()
     return fig
 
@@ -205,12 +222,13 @@ def gradio_app(share=True, preset="stable"):
     """Upload a song -> score_song -> the player in an iframe + Bilim modu plots + answer songs."""
     import gradio as gr
 
-    def run(path, start_s, vf, progress=gr.Progress()):
+    def run(path, start_s, vf, jury, progress=gr.Progress()):
         if not path:
             raise gr.Error("Önce bir şarkı yükle.")
         progress(0.05, desc="Şarkı okunuyor, en yüksek sesli 20 s seçiliyor…")
         progress(0.15, desc="Tam beyin simülasyonu (T4'te birkaç dakika)…")
-        tl = song.score_song(path, preset=preset, vf=bool(vf), start_s=float(start_s) if start_s else None)
+        tl = song.score_song(path, preset=preset, vf=bool(vf), start_s=float(start_s) if start_s else None,
+                             jury="both" if jury else "male")
         progress(0.85, desc="Oynatıcı hazırlanıyor…")
         tl_dir = paths.RESULTS / tl["id"]
         if not (LIVE / "index.html").exists():
@@ -225,6 +243,10 @@ def gradio_app(share=True, preset="stable"):
                f"şarkı penceresi oranı {a['fraction']} · IPI {a['ipi']['ipi_ms']:.1f} ms "
                f"({'modelden' if a['ipi']['measured_ipi_ms'] and a['ipi']['strength'] >= 0.1 else 'literatür'}) · "
                f"hareketler: {', '.join(sorted({m['move'] for m in tl['moves']}))}")
+        if tl.get("female"):
+            v = tl["female"]["verdict"]
+            txt += (f"  \n**Dişi jüri:** {'kabul ♥' if v['decision'] == 'accept' else 'ret'} ({v['because']}). "
+                    "Gerçek dişinin kabulü koku ve görüntüye de bağlıdır; burada yalnızca şarkının payı ölçülüyor.")
         progress(1.0)
         return (frame, science_figure(tl), txt, str(tl_dir / a["files"]["fly"]),
                 str(tl_dir / a["files"]["beatbox"]), str(tl_dir / "timeline.json"))
@@ -239,6 +261,7 @@ def gradio_app(share=True, preset="stable"):
             with gr.Column():
                 start = gr.Number(label="Başlangıç (s, boş = en yüksek sesli 20 s)", value=None)
                 vf = gr.Checkbox(label="Sanal dişi sahnede (feromon + görüntü girdisi)", value=True)
+                jury = gr.Checkbox(label="Dişi jüri: FlyWire 783 dişi beyni erkeğin cevabını dinlesin", value=True)
                 go = gr.Button("Sineğe dinlet", variant="primary")
         player = gr.HTML()
         info = gr.Markdown()
@@ -249,6 +272,6 @@ def gradio_app(share=True, preset="stable"):
             a2 = gr.Audio(label="Beatbox (müzikalleştirilmiş)")
             tlf = gr.File(label="timeline.json")
         gr.Markdown("Demo oynatıcı paketi (yalnızca kendi sentezlediğimiz sesler): Drive'da `sinek-duet/player.zip`.")
-        go.click(run, [inp, start, vf], [player, plot, info, a1, a2, tlf])
+        go.click(run, [inp, start, vf, jury], [player, plot, info, a1, a2, tlf])
     LIVE.mkdir(parents=True, exist_ok=True)
     return demo.launch(share=share, allowed_paths=[str(LIVE), str(paths.RESULTS)], debug=False)

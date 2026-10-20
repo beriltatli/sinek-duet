@@ -153,10 +153,12 @@ def jo_table(neurons, roles, cfg):
         types = sorted(set(sub["type"]))
         bands = GROUP_BANDS[grp]
         band_of = {t: bands[i % len(bands)] for i, t in enumerate(types)}
+        per_neuron = len(types) < len(bands)  # e.g. FlyWire has one JO-B type: alternate bands over its neurons
         side = sub["rootSide"].fillna(sub["somaSide"]).fillna("L").to_numpy()
         for j, (i, t) in enumerate(zip(idx, sub["type"].to_numpy())):
-            b = band_of[t]
-            key = b if b == "env" else f"{b}{'+-'[j % 2]}"
+            b = bands[j % len(bands)] if per_neuron else band_of[t]
+            pol = j // len(bands) if per_neuron else j  # push/pull alternate within each band
+            key = b if b == "env" else f"{b}{'+-'[pol % 2]}"
             rows.append((int(i), grp, t, "R" if side[j] == "R" else "L", key))
     return pd.DataFrame(rows, columns=["idx", "group", "type", "side", "band"])
 
