@@ -1,0 +1,245 @@
+# Sprite manifest: hand labels for every frame of the four move sheets (assets/raw/hareket-*.png).
+# Labelled by Claude from the raw sheets, to be approved by the user. flyduet/sprites.py reads this file.
+#
+# Frame id = <sheet>-<number printed in the corner>. Fields:
+#   move: dance | idle | walk | turn | sing | groom | fly | moonwalk | startle | tired | fall | throw | pose
+#   mood: muzikten-etkilenir | capkin | huysuz | komik | efsane | yorgun | notr
+#   hp:   headphones on | off | flying (thrown, separate from the body)
+#   text: the words drawn in the frame (speech bubbles are drawn by the app, so these frames are kept out of
+#         the clips unless a clip lists them explicitly)
+# The character is a cartoon: which clip plays is chosen by the simulation, the pictures are design.
+version: 1
+
+sheets:
+  h1: {file: hareket-1-hikaye.png, grid: [10, 7], scene: forest,
+       numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+                 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53,
+                 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70]}
+  h2: {file: hareket-2-kulaklik-firlatma.png, grid: [9, 4], scene: forest,
+       numbers: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30,
+                 31, 32, 33, 34, 35, 36, 37, 39, 40]}
+  h3: {file: hareket-3-orman-dansi.png, grid: [7, 5], scene: forest,
+       numbers: [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30,
+                 32, 33, 34, 35, 36, 37, 38, 40]}
+  h4: {file: hareket-4-disko-dansi.png, grid: [8, 5], scene: disco,
+       numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+                 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]}
+
+frames:
+  # --- sheet 1: story (forest) ---
+  h1-01: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-02: {move: dance, mood: komik, hp: on}
+  h1-03: {move: dance, mood: notr, hp: on}
+  h1-04: {move: dance, mood: komik, hp: on}
+  h1-05: {move: turn, mood: muzikten-etkilenir, hp: on}
+  h1-06: {move: turn, mood: notr, hp: on}
+  h1-07: {move: dance, mood: komik, hp: on}
+  h1-08: {move: dance, mood: efsane, hp: on}
+  h1-09: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-10: {move: groom, mood: notr, hp: on}
+  h1-11: {move: groom, mood: notr, hp: on, text: "çıkarttım!"}
+  h1-12: {move: throw, mood: notr, hp: off}
+  h1-13: {move: throw, mood: notr, hp: off}
+  h1-14: {move: throw, mood: komik, hp: flying, text: "fırlatıyorum!"}
+  h1-15: {move: startle, mood: komik, hp: flying}
+  h1-16: {move: idle, mood: notr, hp: off}
+  h1-17: {move: startle, mood: notr, hp: flying}
+  h1-18: {move: pose, mood: huysuz, hp: on, text: "hıh!"}
+  h1-19: {move: pose, mood: huysuz, hp: on}
+  h1-20: {move: idle, mood: efsane, hp: on}
+  h1-21: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-22: {move: pose, mood: efsane, hp: on, text: "ben hallettim."}
+  h1-23: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-24: {move: dance, mood: komik, hp: on}
+  h1-25: {move: idle, mood: notr, hp: on}
+  h1-26: {move: turn, mood: notr, hp: on}
+  h1-27: {move: pose, mood: komik, hp: on}
+  h1-28: {move: turn, mood: notr, hp: on}
+  h1-29: {move: pose, mood: komik, hp: on}
+  h1-30: {move: pose, mood: capkin, hp: on}
+  h1-31: {move: sing, mood: capkin, hp: on}
+  h1-32: {move: pose, mood: capkin, hp: on}
+  h1-33: {move: sing, mood: notr, hp: on}
+  h1-34: {move: dance, mood: capkin, hp: on}
+  h1-35: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-36: {move: pose, mood: efsane, hp: on}
+  h1-37: {move: tired, mood: yorgun, hp: off, text: "mod: özgürlük!"}
+  h1-38: {move: dance, mood: komik, hp: on}
+  h1-39: {move: walk, mood: notr, hp: on}
+  h1-40: {move: walk, mood: notr, hp: on}
+  h1-41: {move: tired, mood: yorgun, hp: off, text: "work mode: bitti."}
+  h1-42: {move: fly, mood: notr, hp: on}
+  h1-43: {move: tired, mood: efsane, hp: on}
+  h1-44: {move: tired, mood: yorgun, hp: on, text: "yorgun..."}
+  h1-45: {move: tired, mood: yorgun, hp: on}
+  h1-46: {move: tired, mood: yorgun, hp: on, text: "ama olsun..."}
+  h1-47: {move: walk, mood: notr, hp: on}
+  h1-48: {move: pose, mood: capkin, hp: on}
+  h1-49: {move: pose, mood: efsane, hp: on, text: "hâlâ efsaneyim."}
+  h1-50: {move: pose, mood: efsane, hp: on}
+  h1-51: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-52: {move: pose, mood: huysuz, hp: on, text: "yapamam."}
+  h1-53: {move: idle, mood: notr, hp: on}
+  h1-54: {move: pose, mood: capkin, hp: on}
+  h1-55: {move: pose, mood: efsane, hp: on, text: "asla pes yok."}
+  h1-56: {move: moonwalk, mood: komik, hp: on}
+  h1-57: {move: pose, mood: efsane, hp: on}
+  h1-58: {move: fall, mood: komik, hp: on}
+  h1-59: {move: fall, mood: komik, hp: on}
+  h1-60: {move: fall, mood: komik, hp: on, text: "BAM!"}
+  h1-61: {move: idle, mood: notr, hp: on, text: "devam."}
+  h1-62: {move: pose, mood: capkin, hp: on}
+  h1-63: {move: tired, mood: capkin, hp: on}
+  h1-64: {move: pose, mood: efsane, hp: on, text: "rahatla..."}
+  h1-65: {move: idle, mood: notr, hp: on}
+  h1-66: {move: idle, mood: efsane, hp: on}
+  h1-67: {move: turn, mood: notr, hp: on}
+  h1-68: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-69: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h1-70: {move: pose, mood: capkin, hp: on, text: "iyi ki varsın küçük kaos...", skip: "character is small and cut by the frame"}
+  # --- sheet 2: headphone throw (forest), larger frames ---
+  h2-01: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-02: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-03: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-04: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-05: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-06: {move: dance, mood: notr, hp: on}
+  h2-07: {move: dance, mood: notr, hp: on}
+  h2-08: {move: dance, mood: notr, hp: on}
+  h2-10: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h2-11: {move: idle, mood: notr, hp: on, note: close-up}
+  h2-12: {move: idle, mood: notr, hp: on, note: close-up}
+  h2-13: {move: idle, mood: notr, hp: on, note: close-up}
+  h2-14: {move: startle, mood: notr, hp: on, note: headphones start to lift}
+  h2-15: {move: startle, mood: komik, hp: flying}
+  h2-17: {move: startle, mood: komik, hp: flying}
+  h2-18: {move: startle, mood: komik, hp: flying}
+  h2-19: {move: startle, mood: komik, hp: flying}
+  h2-20: {move: startle, mood: komik, hp: off}
+  h2-21: {move: startle, mood: notr, hp: off}
+  h2-22: {move: startle, mood: komik, hp: flying}
+  h2-23: {move: startle, mood: komik, hp: flying}
+  h2-24: {move: startle, mood: komik, hp: flying}
+  h2-25: {move: startle, mood: komik, hp: flying, skip: "character mostly hidden behind the flying headphones"}
+  h2-26: {move: startle, mood: komik, hp: flying}
+  h2-27: {move: startle, mood: komik, hp: flying}
+  h2-28: {move: startle, mood: komik, hp: flying}
+  h2-30: {move: startle, mood: notr, hp: flying, note: seen from behind}
+  h2-31: {move: dance, mood: komik, hp: off}
+  h2-32: {move: dance, mood: komik, hp: off}
+  h2-33: {move: dance, mood: komik, hp: off}
+  h2-34: {move: dance, mood: komik, hp: off}
+  h2-35: {move: dance, mood: komik, hp: off}
+  h2-36: {move: dance, mood: komik, hp: off}
+  h2-37: {move: dance, mood: komik, hp: off}
+  h2-39: {move: dance, mood: komik, hp: off}
+  h2-40: {move: dance, mood: komik, hp: off}
+  # --- sheet 3: forest dance ---
+  h3-01: {move: idle, mood: notr, hp: on}
+  h3-02: {move: idle, mood: muzikten-etkilenir, hp: on}
+  h3-03: {move: sing, mood: muzikten-etkilenir, hp: on}
+  h3-04: {move: pose, mood: komik, hp: on}
+  h3-05: {move: walk, mood: muzikten-etkilenir, hp: on}
+  h3-06: {move: dance, mood: komik, hp: on}
+  h3-08: {move: moonwalk, mood: muzikten-etkilenir, hp: on}
+  h3-09: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-10: {move: idle, mood: notr, hp: on}
+  h3-11: {move: sing, mood: muzikten-etkilenir, hp: on}
+  h3-12: {move: dance, mood: capkin, hp: on}
+  h3-13: {move: fly, mood: notr, hp: on}
+  h3-14: {move: groom, mood: notr, hp: on}
+  h3-16: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-17: {move: dance, mood: komik, hp: on}
+  h3-18: {move: dance, mood: capkin, hp: on}
+  h3-19: {move: dance, mood: capkin, hp: on}
+  h3-20: {move: moonwalk, mood: muzikten-etkilenir, hp: on}
+  h3-21: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-22: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-24: {move: moonwalk, mood: komik, hp: on}
+  h3-25: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-26: {move: idle, mood: notr, hp: on}
+  h3-27: {move: pose, mood: komik, hp: on}
+  h3-28: {move: sing, mood: capkin, hp: on}
+  h3-29: {move: dance, mood: capkin, hp: on}
+  h3-30: {move: sing, mood: komik, hp: on}
+  h3-32: {move: groom, mood: notr, hp: on}
+  h3-33: {move: idle, mood: notr, hp: on}
+  h3-34: {move: dance, mood: capkin, hp: on}
+  h3-35: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-36: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h3-37: {move: dance, mood: capkin, hp: on}
+  h3-38: {move: fly, mood: notr, hp: on}
+  h3-40: {move: dance, mood: muzikten-etkilenir, hp: on}
+  # --- sheet 4: disco dance ---
+  h4-01: {move: idle, mood: notr, hp: on}
+  h4-02: {move: turn, mood: capkin, hp: on}
+  h4-03: {move: walk, mood: muzikten-etkilenir, hp: on}
+  h4-04: {move: pose, mood: komik, hp: on}
+  h4-05: {move: turn, mood: muzikten-etkilenir, hp: on}
+  h4-06: {move: sing, mood: komik, hp: on}
+  h4-07: {move: groom, mood: notr, hp: on}
+  h4-08: {move: groom, mood: notr, hp: on}
+  h4-09: {move: pose, mood: capkin, hp: on}
+  h4-10: {move: dance, mood: efsane, hp: on}
+  h4-11: {move: fly, mood: efsane, hp: on}
+  h4-12: {move: turn, mood: muzikten-etkilenir, hp: on}
+  h4-13: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h4-14: {move: turn, mood: capkin, hp: on}
+  h4-15: {move: groom, mood: muzikten-etkilenir, hp: on}
+  h4-16: {move: dance, mood: efsane, hp: on}
+  h4-17: {move: pose, mood: huysuz, hp: on}
+  h4-18: {move: moonwalk, mood: muzikten-etkilenir, hp: on}
+  h4-19: {move: walk, mood: muzikten-etkilenir, hp: on}
+  h4-20: {move: dance, mood: capkin, hp: on}
+  h4-21: {move: sing, mood: capkin, hp: on}
+  h4-22: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h4-23: {move: pose, mood: komik, hp: on}
+  h4-24: {move: dance, mood: komik, hp: on}
+  h4-25: {move: moonwalk, mood: efsane, hp: on}
+  h4-26: {move: moonwalk, mood: capkin, hp: on}
+  h4-27: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h4-28: {move: dance, mood: capkin, hp: on}
+  h4-29: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h4-30: {move: walk, mood: muzikten-etkilenir, hp: on}
+  h4-31: {move: pose, mood: capkin, hp: on}
+  h4-32: {move: dance, mood: capkin, hp: on}
+  h4-33: {move: pose, mood: komik, hp: on}
+  h4-34: {move: moonwalk, mood: muzikten-etkilenir, hp: on}
+  h4-35: {move: dance, mood: efsane, hp: on}
+  h4-36: {move: dance, mood: muzikten-etkilenir, hp: on}
+  h4-37: {move: dance, mood: capkin, hp: on}
+  h4-38: {move: sing, mood: capkin, hp: on, note: close-up}
+  h4-39: {move: pose, mood: capkin, hp: on}
+  h4-40: {move: dance, mood: efsane, hp: on}
+
+# Clips the player uses. The simulation picks the clip (move or event); frames are stop-motion poses, so the
+# player adds motion (slide, flip, lift, wing shimmer) as design. Frames keep their scene order.
+clips:
+  idle:     {fps: 3, frames: [h3-01, h3-10, h3-26, h3-33, h1-25, h1-65, h4-01, h3-02]}
+  dance:    {fps: 6, frames: [h4-13, h4-22, h4-27, h4-29, h4-36, h4-10, h4-16, h4-40, h3-09, h3-16, h3-21, h3-25,
+                              h3-35, h3-36, h3-40, h1-01, h1-03, h1-09, h1-21, h1-23, h1-35, h1-68, h1-69]}
+  walk:     {fps: 5, motion: forward, frames: [h3-05, h4-03, h4-19, h4-30, h1-39, h1-40, h1-47]}
+  turn:     {fps: 4, motion: flip, frames: [h4-02, h4-05, h4-12, h4-14, h1-05, h1-06, h1-26, h1-28, h1-67]}
+  sing:     {fps: 4, motion: wing-shimmer, frames: [h1-31, h1-33, h3-03, h3-11, h3-28, h3-30, h4-06, h4-21, h4-38]}
+  groom:    {fps: 4, frames: [h1-10, h3-14, h3-32, h4-07, h4-08, h4-15]}
+  fly:      {fps: 6, motion: lift, frames: [h1-42, h3-13, h3-38, h4-11]}
+  moonwalk: {fps: 5, motion: backward, frames: [h4-18, h4-25, h4-26, h4-34, h3-08, h3-20, h3-24, h1-56]}
+  startle:  {fps: 10, once: true, frames: [h2-14, h2-15, h2-17, h2-18, h2-19, h2-22, h2-23, h2-24, h2-26, h2-27,
+                                           h2-28, h2-20]}
+  tired:    {fps: 2, frames: [h1-43, h1-45, h1-63]}
+  fall:     {fps: 6, once: true, frames: [h1-58, h1-59]}
+  # mood poses, shown briefly with a speech bubble
+  pose-huysuz:  {fps: 2, frames: [h1-19, h4-17]}
+  pose-komik:   {fps: 3, frames: [h1-27, h1-29, h3-04, h3-27, h4-04, h4-23, h4-33]}
+  pose-capkin:  {fps: 3, frames: [h1-30, h1-32, h1-48, h1-54, h1-62, h4-09, h4-31, h4-39]}
+  pose-efsane:  {fps: 2, frames: [h1-36, h1-50, h1-57, h1-66, h1-20]}
+
+problems:
+  - "Character drifts between frames: head size, eye shape, number of legs, spots and the crown change; sheet 2 rows 1-2 are close-ups (bigger)."
+  - "Backgrounds and light differ: sheets 1-3 green forest with sun rays, sheet 4 purple/blue disco; ground lines differ."
+  - "Numbers are missing: sheet 2 has no 9, 16, 29, 38; sheet 3 has no 7, 15, 23, 31, 39 (grid cells were renumbered, the frames are not missing poses)."
+  - "Text inside frames (sheet 1): 11, 14, 18, 22, 37, 41, 44, 46, 49, 52, 55, 60, 61, 64, 70; also hand-drawn notes, hearts, crowns, sparkles and motion lines in most frames."
+  - "Small frames: sheet 1 ~150x145 px, sheet 2 ~170x255 px, sheet 3 ~215x205 px, sheet 4 ~190x205 px; upscaled sprites will look soft."
+  - "Grid lines are not perfectly regular (cells differ by a few px per row); the splitter finds each row's cut lines from the image."
+  - "Thin legs, antennae bristles and transparent wings are hard to cut out on the busy blurred backgrounds."
+  - "No real walking, flying or grooming cycles: those clips are stop-motion poses with motion added by the player (design)."

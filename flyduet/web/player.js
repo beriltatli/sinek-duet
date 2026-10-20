@@ -1,0 +1,430 @@
+// Sinek Düeti player: reads timeline.json (made by flyduet.song.score_song) and animates the fly while the song
+// plays. The animation clock is the Web Audio clock, so picture and sound cannot drift apart.
+"use strict";
+
+const BAR_ORDER = ["flirt", "grumpy", "music", "funny", "energy"];
+const PIPS = 7;
+const MOVE_TR = {
+  idle: "bekleme", listen: "dinliyor", walk: "ileri yürüyüş", turn: "dönüş", sing: "tek kanat şarkı",
+  groom: "saç düzeltme", fly: "uçarak gelme", moonwalk: "moonwalk", startle: "zıplama, kulaklık fırlıyor",
+  tired: "yorgun",
+};
+const SPEED = 0.12;          // walk / moonwalk speed, stage widths per second (design)
+const LISTEN_DANCE = 0.3;    // "Müzik Hissi" above this: the idle fly grooves (design)
+const TIRED = 0.12;          // "Yaşam Enerjisi" below this: tired pose (design)
+
+const $ = (id) => document.getElementById(id);
+const S = { songs: [], tl: null, sheet: null, female: null, ctx: null, buf: {}, src: [], t0: 0, pos: 0,
+            playing: false, entry: null, xs: null, face: null, brain: null, brainImg: null, scoresBg: null };
+
+// ------------------------------------------------------------------ loading --
+async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
+
+async function boot() {
+  status("Yükleniyor…");
+  try { S.songs = await getJSON("songs/index.json"); } catch (e) { status("songs/index.json bulunamadı"); return; }
+  const sel = $("song");
+  for (const s of S.songs) sel.add(new Option(s.title, s.id));
+  const want = new URLSearchParams(location.search).get("song");
+  if (want && S.songs.some((s) => s.id === want)) sel.value = want;
+  sel.onchange = () => loadSong(sel.value);
+  $("answer").onchange = () => { if (S.playing) { pause(); play(); } };
+  $("play").onclick = () => (S.playing ? pause() : play());
+  $("science").onchange = (e) => {
+    document.body.classList.toggle("sci", e.target.checked);
+    $("science-panel").classList.toggle("hidden", !e.target.checked);
+  };
+  $("own-file").onchange = ownFile;
+  await initStage();
+  try {
+    S.brain = await getJSON("brainmap.json");
+    S.brainImg = await loadImg(S.brain.image);
+  } catch (e) { $("brain-note").textContent = "Beyin haritası bulunamadı."; }
+  await loadSong(sel.value);
+}
+
+function loadImg(u) {
+  return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = u; });
+}
+
+async function decode(u) {
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(u);
+  return S.ctx.decodeAudioData(await r.arrayBuffer());
+}
+
+async function loadSong(id) {
+  pause(); S.pos = 0; S.ready = false;
+  S.entry = S.songs.find((s) => s.id === id);
+  status("Zaman çizelgesi yükleniyor…");
+  S.tl = await getJSON(`songs/${id}/timeline.json`);
+  S.ctx = S.ctx || new (window.AudioContext || window.webkitAudioContext)();
+  S.buf = { answers: {} };
+  for (const [k, f] of Object.entries(S.tl.answer.files)) {
+    try { S.buf.answers[k] = await decode(`songs/${id}/${f}`); } catch (e) { /* optional */ }
+  }
+  $("own").classList.add("hidden");
+  if (S.entry.audio) {
+    S.buf.song = await decode(`songs/${id}/${S.entry.audio}`);
+    S.buf.offset = S.entry.audio_offset_s || 0;
+  } else {
+    S.buf.song = null;
+    $("own").classList.remove("hidden");
+  }
+  prepare();
+  S.ready = true;
+  $("play").disabled = !S.buf.song;
+  status(S.buf.song ? "Hazır." : "Şarkı dosyanı seç.");
+  if (S.app) render(0);
+}
+
+async function ownFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const data = await f.arrayBuffer();
+  if (crypto.subtle && S.tl.song.sha256) {
+    const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)))
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (h !== S.tl.song.sha256) { status("Bu dosya, çizelgesi yapılan şarkı değil (özet tutmuyor)."); return; }
+  }
+  S.buf.song = await S.ctx.decodeAudioData(data);
+  S.buf.offset = S.tl.song.segment_start_s;
+  $("play").disabled = false;
+  status("Hazır.");
+}
+
+// ------------------------------------------------------------------- audio --
+function play() {
+  if (!S.buf.song) return;
+  S.ctx.resume();
+  const dur = S.tl.t_s.length * S.tl.window_ms / 1000;
+  if (S.pos >= dur - 0.05) S.pos = 0;
+  const at = S.ctx.currentTime + 0.08;
+  const song = S.ctx.createBufferSource();
+  song.buffer = S.buf.song;
+  song.connect(S.ctx.destination);
+  song.start(at, S.buf.offset + S.pos, dur - S.pos);
+  S.src = [song];
+  const kind = $("answer").value;
+  if (kind && S.buf.answers[kind]) {
+    const a = S.ctx.createBufferSource();
+    const g = S.ctx.createGain();
+    g.gain.value = 0.8;
+    a.buffer = S.buf.answers[kind];
+    a.connect(g).connect(S.ctx.destination);
+    a.start(at, S.pos);
+    S.src.push(a);
+  }
+  song.onended = () => { if (S.playing && now() >= dur - 0.1) { pause(); S.pos = 0; } };
+  S.t0 = at - S.pos;
+  S.playing = true;
+  $("play").textContent = "⏸ Durdur";
+}
+
+function pause() {
+  if (S.playing) S.pos = now();
+  for (const s of S.src) { try { s.stop(); } catch (e) { /* already stopped */ } }
+  S.src = [];
+  S.playing = false;
+  $("play").textContent = "▶ Çal";
+}
+
+function now() { return S.playing ? Math.max(0, S.ctx.currentTime - S.t0) : S.pos; }
+
+// ---------------------------------------------------------- precomputation --
+function prepare() {
+  const tl = S.tl, n = tl.t_s.length, win = tl.window_ms / 1000;
+  S.moveAt = new Array(n).fill("idle");
+  S.dirAt = new Array(n).fill(null);
+  for (const m of tl.moves) {
+    for (let w = Math.round(m.t0 / win); w < Math.round(m.t1 / win) && w < n; w++) {
+      S.moveAt[w] = m.move; S.dirAt[w] = m.dir || null;
+    }
+  }
+  // facing and x position, integrated window by window (design: walk forward, moonwalk backward, bounce)
+  S.xs = new Float32Array(n); S.face = new Int8Array(n);
+  let x = 0, face = 1;
+  for (let w = 0; w < n; w++) {
+    if (S.moveAt[w] === "turn" && S.dirAt[w]) face = S.dirAt[w] === "L" ? -1 : 1;
+    const v = S.moveAt[w] === "walk" ? face : S.moveAt[w] === "moonwalk" ? -face : 0;
+    x += v * SPEED * win;
+    if (x > 0.28 || x < -0.28) { x = Math.max(-0.28, Math.min(0.28, x)); face = -face; }
+    S.xs[w] = x; S.face[w] = face;
+  }
+  buildBars();
+  buildTable();
+  drawScoresBg();
+  const vf = tl.model.virtual_female;
+  if (S.femaleSprite) S.femaleSprite.visible = !!vf.on;
+  $("sci-model").textContent =
+    `Model: ${tl.model.connectome}, ön ayar ${tl.model.preset}, dt ${tl.model.dt_ms} ms, ${tl.model.trials} deneme, ` +
+    `tohum ${tl.model.seed}. Sanal dişi: ${vf.on ? "açık, " + vf.rate_hz + " Hz (" + vf.inputs.join(", ") + ")" : "kapalı"}. ` +
+    `Karşılaştırma: ${tl.model.baseline}. Bölüm: ${tl.song.segment_start_s} s'den ${tl.song.segment_s} s ` +
+    `(${tl.song.segment_rule}). Tempo ${tl.song.tempo_bpm ?? "?"} BPM, ton ${tl.song.key ?? "?"} (sinyal işleme, model değil).`;
+}
+
+function buildBars() {
+  const c = S.tl.character, box = $("bars");
+  box.innerHTML = "";
+  for (const k of BAR_ORDER) {
+    const lab = c.bar_labels[k];
+    const d = document.createElement("div");
+    d.className = "bar " + k;
+    const kind = lab.kind === "ölçülen" ? "m" : "d";
+    d.innerHTML = `<div class="lab"><span>${lab.label}</span><span class="kind ${kind}">${lab.kind}</span></div>` +
+      `<div class="pips">${"<i class='pip'></i>".repeat(PIPS)}</div><div class="src">${lab.source}</div>`;
+    box.appendChild(d);
+  }
+}
+
+function buildTable() {
+  const tl = S.tl, c = tl.character, rows = [];
+  for (const k of BAR_ORDER) {
+    const l = c.bar_labels[k];
+    rows.push([`Çubuk: ${l.label}`, l.source, l.kind]);
+  }
+  rows.push(["Dans hareketi", "İnen nöronların z-skoru (dişisiz sessizliğe göre); eşik, histerezis, 600 ms klip",
+             "nöron aktivitesi ölçülen (model), seçim kuralı tasarım"]);
+  rows.push(["Zıplama, kulaklık fırlaması", "Giant Fiber (DNp01) z ≥ 4, 1 s bekleme", "ölçülen (model)"]);
+  const sr = tl.answer.sing_rule;
+  rows.push(["Cevap şarkısı: ne zaman, pulse mu sine mı",
+             `şarkı motoru skorunun en yüksek %25'lik pencereleri ve en az 1 z (bu şarkıda eşik ${sr.threshold_z} z, ` +
+             `en yüksek ${sr.max_song_motor_z} z); pulse: dPR1/vPR6, sine: TN1a`,
+             "eşik tasarım, devre aktivitesi ölçülen (model)"]);
+  const measured = tl.answer.ipi.measured_ipi_ms && tl.answer.ipi.strength >= 0.1;
+  rows.push(["Cevap şarkısı: ritim (IPI)", measured ? "pulse ön-motor nöronlarının (dPR1, vPR6) spike ritmi"
+             : "modelde ritim bulunamadı; literatür değeri 35 ms", measured ? "ölçülen (model)" : "literatür"]);
+  rows.push(["Cevap şarkısı: ses dalgası", "sentetik 170 Hz pulse, 160 Hz sine; beatbox müzikalleştirilmiş", "tasarım"]);
+  rows.push(["Ruh hâli kartı, konuşma balonları", "çubuklardan ve olaylardan kurallarla", "tasarım"]);
+  rows.push(["Karakterin görüntüsü", "yapay zekâyla üretilmiş çizimler", "tasarım"]);
+  rows.push(["Tempo ve ton", "şarkının sinyal işlemesi", "model değil"]);
+  $("sci-table").innerHTML = rows.map(([a, b, k]) =>
+    `<tr><td>${a}</td><td>${b}</td><td class="${/ölçülen|literatür/.test(k) ? "m" : "d"}">${k}</td></tr>`).join("");
+}
+
+// ------------------------------------------------------------------- stage --
+async function initStage() {
+  const el = $("stage");
+  S.app = new PIXI.Application({ resizeTo: el, backgroundAlpha: 0, antialias: true });
+  el.appendChild(S.app.view);
+  S.bg = new PIXI.Graphics();
+  S.app.stage.addChild(S.bg);
+  try {
+    S.sheet = await PIXI.Assets.load("sprites/atlas.json");
+  } catch (e) { status("Sprite atlası bulunamadı."); }
+  try {
+    const tex = await PIXI.Assets.load("sprites/female.png");
+    S.femaleSprite = new PIXI.Sprite(tex);
+    S.femaleSprite.anchor.set(0.5, 0.97);
+    S.app.stage.addChild(S.femaleSprite);
+  } catch (e) { S.femaleSprite = null; }
+  S.fly = new PIXI.Sprite(PIXI.Texture.EMPTY);
+  S.fly.anchor.set(0.5, S.sheet ? S.sheet.data.meta.foot_y / S.sheet.data.meta.cell : 0.95);
+  S.app.stage.addChild(S.fly);
+  S.notes = new PIXI.Container();
+  S.app.stage.addChild(S.notes);
+  S.femaleLabel = new PIXI.Text("sanal dişi", { fill: "#ff9cc6", fontSize: 13, fontFamily: "Trebuchet MS" });
+  S.app.stage.addChild(S.femaleLabel);
+  S.app.ticker.add(() => { if (S.ready) render(now()); });
+}
+
+function drawBackground(W, H, music) {
+  const g = S.bg;
+  g.clear();
+  const top = [0x1b, 0x12, 0x2a], bot = [0x0d, 0x22, 0x14];
+  const steps = 24;
+  for (let i = 0; i < steps; i++) {
+    const f = i / (steps - 1);
+    const c = top.map((v, j) => Math.round(v + (bot[j] - v) * f));
+    g.beginFill((c[0] << 16) | (c[1] << 8) | c[2]);
+    g.drawRect(0, (H * i) / steps, W, H / steps + 1);
+    g.endFill();
+  }
+  g.beginFill(0xffe9a8, 0.06 + 0.12 * music);
+  g.drawPolygon([W * 0.42, 0, W * 0.58, 0, W * 0.75, H * 0.86, W * 0.25, H * 0.86]);
+  g.endFill();
+  g.beginFill(0x2e4a26);
+  g.drawEllipse(W / 2, H * 0.9, W * 0.55, H * 0.08);
+  g.endFill();
+}
+
+function clipFor(t, w) {
+  const tl = S.tl, c = tl.character, meta = S.sheet ? S.sheet.data.meta.clips : {};
+  const st = S.sheet ? S.sheet.data.animations.startle : null;
+  if (st && meta.startle) {
+    const len = st.length / meta.startle.fps;
+    for (const e of tl.events.startle || []) {
+      if (t >= e && t < e + len) return { name: "startle", t0: e, once: true, label: "startle" };
+    }
+  }
+  const m = S.moveAt[w];
+  let t0 = 0;
+  for (let k = w; k >= 0 && S.moveAt[k] === m; k--) t0 = k * tl.window_ms / 1000;
+  if (m !== "idle") return { name: m, t0, label: m };
+  if (c.bars.energy[w] < TIRED) return { name: "tired", t0, label: "tired" };
+  if (c.bars.music[w] > LISTEN_DANCE) return { name: "dance", t0, label: "listen" };
+  return { name: "idle", t0, label: "idle" };
+}
+
+function render(t) {
+  const tl = S.tl, n = tl.t_s.length, win = tl.window_ms / 1000;
+  const w = Math.min(n - 1, Math.max(0, Math.floor(t / win)));
+  const W = S.app.renderer.width / S.app.renderer.resolution, H = S.app.renderer.height / S.app.renderer.resolution;
+  const c = tl.character;
+  drawBackground(W, H, c.bars.music[w]);
+  const clip = clipFor(t, w);
+  const groundY = H * 0.9;
+  if (S.sheet) {
+    const frames = S.sheet.data.animations[clip.name] || S.sheet.data.animations.idle;
+    const fps = (S.sheet.data.meta.clips[clip.name] || { fps: 4 }).fps;
+    let k = Math.floor((t - clip.t0) * fps);
+    k = clip.once ? Math.min(k, frames.length - 1) : ((k % frames.length) + frames.length) % frames.length;
+    S.fly.texture = S.sheet.textures[frames[k]];
+  }
+  const sc = (H * 0.78) / (S.sheet ? S.sheet.data.meta.cell : 224);
+  const face = S.face[w];
+  S.fly.scale.set(sc * face, sc);
+  let x = W / 2 + S.xs[w] * W - (S.femaleSprite && S.femaleSprite.visible ? W * 0.1 : 0);
+  let y = groundY;
+  if (clip.name === "fly") {
+    const a = Math.min(1, (t - clip.t0) / 0.6);
+    y -= H * 0.18 * a + Math.sin(t * 14) * 4;
+  }
+  if (clip.name === "startle") { x += Math.sin(t * 60) * 3; }
+  if (clip.name === "dance") { y -= Math.abs(Math.sin(t * Math.PI * (tl.song.tempo_bpm || 120) / 60)) * 6; }
+  S.fly.skew.x = clip.name === "sing" ? Math.sin(t * 2 * Math.PI * 9) * 0.04 : 0;
+  S.fly.position.set(x, y);
+  if (S.femaleSprite) {
+    const fs = (H * 0.55) / S.femaleSprite.texture.height;
+    S.femaleSprite.scale.set(-fs, fs);
+    S.femaleSprite.position.set(W * 0.86, groundY + 4);
+    S.femaleLabel.visible = S.femaleSprite.visible;
+    S.femaleLabel.position.set(W * 0.80, groundY - H * 0.6);
+  } else S.femaleLabel.visible = false;
+  notes(t, w, x, y - H * 0.55);
+  // HUD
+  const mode = tl.answer.modes[w];
+  $("now").textContent = `${t.toFixed(1)} s · ${MOVE_TR[clip.label] || clip.label}` +
+    (clip.label === "listen" || clip.label === "idle" || clip.label === "tired" ? " (tasarım)" : "") +
+    (mode !== "quiet" ? ` · şarkı: ${mode}` : "");
+  bars(w);
+  mood(c.mood[w]);
+  bubble(t);
+  $("progress-bar").style.width = `${(100 * t) / (n * win)}%`;
+  if (!$("science-panel").classList.contains("hidden")) science(t, w, clip);
+}
+
+function notes(t, w, x, y) {
+  // musical notes rise while the model sings (pulse times from the timeline; sine = steady stream)
+  const mode = S.tl.answer.modes[w];
+  if (mode !== "quiet" && Math.random() < (mode === "pulse" ? 0.25 : 0.12)) {
+    const n = new PIXI.Text(mode === "pulse" ? "♪" : "♫", { fill: mode === "pulse" ? "#ff8fb8" : "#8fd3ff", fontSize: 22 });
+    n.position.set(x + (Math.random() - 0.5) * 40, y);
+    n.born = performance.now();
+    S.notes.addChild(n);
+  }
+  for (const n of [...S.notes.children]) {
+    const age = (performance.now() - n.born) / 1000;
+    n.y -= 1.2; n.alpha = Math.max(0, 1 - age / 1.5);
+    if (age > 1.5) { S.notes.removeChild(n); n.destroy(); }
+  }
+}
+
+function bars(w) {
+  const c = S.tl.character, els = $("bars").children;
+  BAR_ORDER.forEach((k, i) => {
+    const on = Math.round(c.bars[k][w] * PIPS);
+    const pips = els[i].querySelectorAll(".pip");
+    pips.forEach((p, j) => p.classList.toggle("on", j < on));
+  });
+}
+
+function mood(id) {
+  if (S.mood === id) return;
+  S.mood = id;
+  const card = S.tl.character.mood_cards[id];
+  $("mood-img").src = "cards/" + card.image.replace(/\.png$/, ".jpg");
+  $("mood-title").textContent = card.title + " (ruh hâli: tasarım)";
+}
+
+function bubble(t) {
+  const b = S.tl.character.bubbles.find((b) => t >= b.t && t < b.t + b.dur);
+  const el = $("bubble");
+  el.classList.toggle("hidden", !b);
+  if (b) { el.querySelector(".text").textContent = b.text; el.querySelector(".why").textContent = "çünkü: " + b.because; }
+}
+
+// ----------------------------------------------------------------- science --
+function drawScoresBg() {
+  const cv = $("sci-scores"), g = cv.getContext("2d"), tl = S.tl;
+  const W = cv.width, H = cv.height, n = tl.t_s.length;
+  const series = [["listen", "#6fb7ff", "dinleme"], ["court", "#ff6fae", "kur"], ["song_motor", "#f2c14e", "şarkı motoru"]];
+  let lo = -2, hi = 5;
+  for (const [k] of series) for (const v of tl.scores[k]) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  hi = Math.min(hi, 60);
+  g.clearRect(0, 0, W, H);
+  const y = (v) => H - 22 - ((Math.min(v, hi) - lo) / (hi - lo)) * (H - 34);
+  g.strokeStyle = "#444"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(W, y(0)); g.stroke();
+  series.forEach(([k, col, name], i) => {
+    g.strokeStyle = col; g.lineWidth = 1.4; g.beginPath();
+    tl.scores[k].forEach((v, j) => { const xx = (j / n) * W; j ? g.lineTo(xx, y(v)) : g.moveTo(xx, y(v)); });
+    g.stroke();
+    g.fillStyle = col; g.font = "12px sans-serif"; g.fillText(name, 8 + i * 110, 14);
+  });
+  const col = { sing: "#ff6fae", walk: "#6fb7ff", turn: "#7fd6a4", moonwalk: "#b48cff", groom: "#f2a65a", fly: "#8fe3ff" };
+  for (const m of tl.moves) {
+    if (m.move === "idle") continue;
+    g.fillStyle = col[m.move] || "#999";
+    g.fillRect((m.t0 / (n * tl.window_ms / 1000)) * W, H - 14, ((m.t1 - m.t0) / (n * tl.window_ms / 1000)) * W, 10);
+  }
+  g.fillStyle = "#f2c14e";
+  for (const e of tl.events.startle || []) g.fillRect((e / (n * tl.window_ms / 1000)) * W - 1, H - 18, 2, 4);
+  S.scoresBg = g.getImageData(0, 0, W, H);
+}
+
+function science(t, w, clip) {
+  const tl = S.tl, cv = $("sci-scores"), g = cv.getContext("2d");
+  if (S.scoresBg) g.putImageData(S.scoresBg, 0, 0);
+  const xx = (t / (tl.t_s.length * tl.window_ms / 1000)) * cv.width;
+  g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, cv.height); g.stroke();
+  // current move and the neurons that chose it
+  const seg = tl.moves.find((m) => t >= m.t0 && t < m.t1) || { move: "idle" };
+  const roles = clip.name === "startle" ? ["jump: DNp01 (GF)"] : seg.roles || [];
+  const zOf = (r) => (tl.roles_z_vs_alone[r] || tl.roles_z[r] || [])[w];
+  const hz = (r) => (tl.roles_hz[r] || [])[w];
+  let html = `<b>${MOVE_TR[clip.label] || clip.label}</b>` +
+    (roles.length ? " ← seçen nöronlar:" : " (hiçbir hareket grubu eşiği geçmiyor)");
+  for (const r of roles) {
+    if (r === "song-motor score") { html += `<div class="role"><span>şarkı motoru skoru</span><span>${tl.scores.song_motor[w].toFixed(1)} z</span></div>`; continue; }
+    const z = zOf(r), h = hz(r);
+    html += `<div class="role"><span>${r} (${tl.roles_n_neurons[r] ?? "?"} nöron)</span><span>` +
+      `${h !== undefined ? h.toFixed(1) + " Hz" : ""} ${z !== undefined ? "· " + z.toFixed(1) + " z" : ""}</span></div>`;
+  }
+  const ipi = tl.answer.ipi;
+  const MODE_TR = { quiet: "sessiz", pulse: "pulse", sine: "sine" };
+  html += `<div class="small">Cevap: ${MODE_TR[tl.answer.modes[w]]} · IPI ${ipi.ipi_ms.toFixed(1)} ms ` +
+    `(${ipi.measured_ipi_ms && ipi.strength >= 0.1 ? "modelden ölçülen" : "literatür varsayılanı"}) · ` +
+    `şarkı eşiği ${tl.answer.sing_rule.threshold_z} z, şarkı motoru en fazla ${tl.answer.sing_rule.max_song_motor_z} z</div>`;
+  $("sci-now").innerHTML = html;
+  brain(w, roles);
+}
+
+function brain(w, active) {
+  const cv = $("sci-brain"), g = cv.getContext("2d"), b = S.brain;
+  if (!b || !S.brainImg) return;
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.drawImage(S.brainImg, 0, 0, cv.width, cv.height);
+  for (const [role, pts] of Object.entries(b.roles)) {
+    const z = (S.tl.roles_z_vs_alone[role] || S.tl.roles_z[role] || [0])[w] || 0;
+    const a = Math.max(0.15, Math.min(1, z / 5));
+    const on = active.includes(role);
+    g.fillStyle = on ? `rgba(255,111,174,${a})` : `rgba(242,193,78,${a})`;
+    const r = on ? 4.5 : 2.5;
+    for (const [x, y] of pts) { g.beginPath(); g.arc(x * cv.width, y * cv.height, r, 0, 7); g.fill(); }
+  }
+  $("brain-note").textContent = b.note;
+}
+
+function status(s) { $("status").textContent = s; }
+
+boot();
