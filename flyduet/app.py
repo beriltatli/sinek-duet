@@ -150,19 +150,27 @@ class _QuietHandler(SimpleHTTPRequestHandler):
 
 
 def serve(directory=paths.PLAYER, port=8000):
-    """Serve a player folder over HTTP in a background thread (idempotent per port)."""
+    """Serve a player folder over HTTP in a background thread (idempotent per port). If the port is held by a
+    server this module no longer knows (e.g. after importlib.reload), the next free port is used. Returns the port."""
     if port in _SERVERS:
         _SERVERS[port].shutdown()
         _SERVERS[port].server_close()
     handler = partial(_QuietHandler, directory=str(directory))
-    srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    for p in range(port, port + 20):
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", p), handler)
+            break
+        except OSError:
+            continue
+    else:
+        raise OSError(f"no free port in {port}-{port + 19}")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    _SERVERS[port] = srv
-    return f"http://127.0.0.1:{port}"
+    _SERVERS[p] = srv
+    return p
 
 
 def colab_preview(song_id=None, port=8000, height=980, directory=paths.PLAYER):
-    serve(directory, port)
+    port = serve(directory, port)
     from google.colab import output
     output.serve_kernel_port_as_iframe(port, path="/" + (f"?song={song_id}" if song_id else ""), height=height)
 
