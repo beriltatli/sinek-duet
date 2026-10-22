@@ -171,7 +171,7 @@ def build_edges(force=False):
     src = paths.RAW_DATA / FILES["weights"]
     if not src.exists():
         raise FileNotFoundError(f"{src} missing: run ensure_raw('weights') first")
-    st = dict(rows_total=0, synapses_total=0, rows_kept=0, synapses_kept=0,
+    st: dict = dict(rows_total=0, synapses_total=0, rows_kept=0, synapses_kept=0,
               rows_pre_only=0, rows_post_only=0, self_loops_kept=0, max_weight=0)
     pre_l, post_l, w_l = [], [], []
 

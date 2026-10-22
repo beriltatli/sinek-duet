@@ -37,6 +37,7 @@ def t_encoder():
             trace = {g: rates[:, (tab["group"] == g).to_numpy()].mean(1).reshape(-1, 5).mean(1).round(2)
                      for g in cfg.groups}  # 5 ms resolution
             out["sounds"][name] = {**audio.summarize(rates, tab), "trace_5ms": trace}
+        tab = audio.jo_table(neu, R, cfg)
         out["n_neurons"] = tab.groupby(["group", "side"]).size().unstack(fill_value=0).to_dict()
         out["band_assignment"] = tab.groupby(["group", "type"])["band"].agg(lambda s: sorted(set(s))).to_dict()
         sweep = {}

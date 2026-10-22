@@ -104,6 +104,7 @@ def render(tl_dir, sprite_dir=sprites.OUT, song_path=None, answer_kind="fly", ou
            "-r", str(fps), "-i", "-", "-i", str(tmp / "mix.wav"), "-c:v", "libx264", "-pix_fmt", "yuv420p",
            "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "160k", "-shortest", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    assert proc.stdin is not None
     c = tl["character"]
     vf = tl["model"]["virtual_female"]["on"]
     for i in range(int(dur * fps)):

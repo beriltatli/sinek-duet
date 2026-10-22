@@ -145,7 +145,7 @@ _SERVERS = {}
 
 
 class _QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, *a):  # keep request logs out of the notebook cells
+    def log_message(self, format, *args):  # keep request logs out of the notebook cells
         pass
 
 

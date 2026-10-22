@@ -77,6 +77,8 @@ def simulate(net, R, cfg, idx=None, rates=None, vf_hz=0.0, trials=10, dur_ms=Non
         drive.append((net.local(idx), rates))
         dur_ms = len(rates)
     else:
+        if dur_ms is None:
+            raise ValueError("dur_ms is required when rates is None")
         dur_ms = warm + int(dur_ms)
     if vf_hz:
         drive.append((net.local(vf_idx(R)), float(vf_hz)))
@@ -287,7 +289,7 @@ def readout(sim, base, cfg, input_env=None, base_alone=None):
     seq = apply_sing(choose_moves(ms, cfg), modes)
     # IPI from the pulse premotor population, over the windows where the model sings pulse (else all windows)
     names = sim["roles"]
-    pc = sum(sim["counts_5ms"][:, names.index(k)] for k in PULSE if k in names)
+    pc = sim["counts_5ms"][:, [names.index(k) for k in PULSE if k in names]].sum(1)
     per = int(round(cfg.window_ms / cfg.rec_bin_ms))
     mask = np.repeat(np.array(modes) == "pulse", per)
     used = "pulse windows" if mask.sum() >= 2 * per * 4 else "all windows"

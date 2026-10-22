@@ -40,7 +40,7 @@ def fly_song(modes, amps, window_ms, ipi_ms, octave=0, fs=FS):
     half = int(4 * sd * fs)
     tk = np.arange(-half, half + 1) / fs
     kernel = np.exp(-0.5 * (tk / sd) ** 2) * np.sin(2 * np.pi * f_p * tk)
-    times, t_next, was_pulse = [], None, False
+    times, t_next, was_pulse = [], 0.0, False
     for w, (m, a) in enumerate(zip(modes, amps)):
         t0, t1 = w * window_ms / 1000, (w + 1) * window_ms / 1000
         if m != "pulse":

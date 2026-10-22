@@ -5,6 +5,7 @@ Every test writes results/stage1/<name>.json (config, seed, numbers) and is skip
 import json
 import time
 from dataclasses import asdict
+from typing import Any
 
 import numpy as np
 
@@ -22,7 +23,7 @@ def roles():
     return {k: np.array(v["idx"], np.int64) for k, v in ct["roles"].items()}
 
 
-def _jsonable(x):
+def _jsonable(x) -> Any:
     if isinstance(x, dict):
         return {str(k): _jsonable(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
@@ -144,7 +145,7 @@ def t_dt(preset="base"):
     """dt 0.1 vs 0.5 ms on the sugar and JO-B conditions: accuracy and speed."""
     def run():
         R = roles()
-        out = {"preset": preset}
+        out: dict = {"preset": preset}
         rates = {}
         for dt in (0.1, 0.5):
             net = network(preset, dt)

@@ -49,7 +49,7 @@ class EncoderConfig:
     r_max: float = 175.0
     r0: float = 0.0
     gain_jitter: float = 0.2     # per-neuron log-normal gain sd
-    normalize_rms: float = 0.1   # user songs are scaled to this RMS (None = keep level)
+    normalize_rms: float | None = 0.1   # user songs are scaled to this RMS (None = keep level)
     gain_db: float = 0.0
     seed: int = 0
     groups: tuple = ("JO-A", "JO-B", "JO-D")

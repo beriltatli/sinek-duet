@@ -56,6 +56,7 @@ def _cuts(a, axis, k, lo=0.6, hi=1.4):
     best = np.full((k, n + 1), -np.inf)
     arg = np.zeros((k, n + 1), int)
     best[0, 0] = 0.0
+    end_arg = None
     for j in range(1, k + 1):
         row = best[j - 1]
         for c in range(j * g0, min(n if j == k else n - 1, j * g1) + 1):
@@ -70,6 +71,8 @@ def _cuts(a, axis, k, lo=0.6, hi=1.4):
                     best_end, end_arg = row[p], p
                 continue
             best[j, c], arg[j, c] = row[p] + gain[c], p
+    if end_arg is None:
+        raise ValueError(f"no valid {k}-cell split of {n} px")
     out, c = [n], end_arg
     for j in range(k - 1, 0, -1):
         out.append(c)
@@ -206,7 +209,7 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
             fid = f"{s}-{num:02d}"
             alpha, used = best(fid, rgb)
             a, body, info = clean(alpha)
-            info["matte"] = used
+            info = {**info, "matte": used}
             if not body.any():
                 print(f"[warn] {fid}: no foreground")
                 continue
