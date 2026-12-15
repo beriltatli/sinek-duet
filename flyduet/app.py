@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import answer, audio, data, paths, readout, song, sprites
+from . import answer, audio, data, paths, readout, rig, song, sprites
 from .stage1 import roles
 
 WEB = Path(__file__).parent / "web"
@@ -108,18 +108,38 @@ def add_song(out, tl_dir, title, song_id=None, audio_path=None, self_made=False)
     return entry
 
 
-def build_player(out=paths.PLAYER, sprite_dir=sprites.OUT):
+def build_player(out=paths.PLAYER, sprite_dir=sprites.OUT, rig_dir=rig.OUT):
     """Static files, sprites, cards and the brain map (songs are added with add_song)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for f in WEB.iterdir():
         shutil.copy2(f, out / f.name)
     (out / "sprites").mkdir(exist_ok=True)
-    for f in ("atlas.png", "atlas.json", "female.png"):
-        if (Path(sprite_dir) / f).exists():
-            shutil.copy2(Path(sprite_dir) / f, out / "sprites" / f)
-        else:
-            print(f"[warn] sprites/{f} not found (run sprites.build first)")
+    sd = Path(sprite_dir)
+    for f in ("atlas.png", "atlas.webp"):
+        (out / "sprites" / f).unlink(missing_ok=True)
+    if (sd / "atlas.webp").exists() and (sd / "atlas.json").exists():  # WebP: ~5x smaller than the PNG
+        shutil.copy2(sd / "atlas.webp", out / "sprites" / "atlas.webp")
+        js = json.loads((sd / "atlas.json").read_text())
+        js["meta"]["image"] = "atlas.webp"
+        (out / "sprites" / "atlas.json").write_text(json.dumps(js))
+    else:
+        for f in ("atlas.png", "atlas.json"):
+            if (sd / f).exists():
+                shutil.copy2(sd / f, out / "sprites" / f)
+            else:
+                print(f"[warn] sprites/{f} not found (run sprites.build first)")
+    if (sd / "female.png").exists():
+        shutil.copy2(sd / "female.png", out / "sprites" / "female.png")
+    rd = Path(rig_dir)
+    if (rd / "rig.json").exists():  # cut-out rig (rig.js); without it the player falls back to the atlas frames
+        shutil.rmtree(out / "rig", ignore_errors=True)
+        (out / "rig").mkdir()
+        for f in [rd / "rig.json", *rd.glob("*.png")]:
+            if f.name != "preview.png":
+                shutil.copy2(f, out / "rig" / f.name)
+    else:
+        print("[warn] rig/rig.json not found (run rig.build first); the player uses the sprite atlas")
     _cards(out)
     if not (out / "brainmap.json").exists():
         brainmap(out)

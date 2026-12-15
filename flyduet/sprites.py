@@ -1,8 +1,11 @@
 """Sprite atlas from the AI-made move sheets (assets/raw/hareket-*.png) and the hand labels in assets/manifest.yaml.
 
 Steps: split each grid (cut lines found per row from the image), cut the background (rembg; GrabCut fallback),
-drop the corner number, notes, hearts and text strokes (connected components away from the body), equalize the
-scale per sheet row, align the feet on one baseline, pack a fixed-cell atlas (PNG + PixiJS JSON with the clips).
+drop the corner number, notes, hearts and text strokes (connected components away from the body), remove the
+ground under the feet (moss, disco floor), take the background colour out of the semi-transparent edges, pull the
+disco sheet's purple light towards the forest sheets, scale every frame by its eye height (the eyes keep their
+size when the pose changes), align the feet on one baseline and pack a fixed-cell atlas (PNG + PixiJS JSON with
+the clips; the player gets a WebP copy).
 Frames that contain text are flagged in the JSON and kept out of the clips unless the manifest lists them.
 """
 import json
@@ -17,9 +20,9 @@ from . import paths
 
 MANIFEST = paths.ROOT / "assets" / "manifest.yaml"
 OUT = paths.ROOT / "assets" / "sprites"
-CELL = 224          # atlas cell (px)
-TARGET_H = 170      # median body height per sheet row after scaling (px)
-FOOT_Y = 214        # feet baseline inside the cell (px from the top)
+CELL = 256          # atlas cell (px); the player draws the fly ~400 px tall, so keep the sources' resolution
+TARGET_H = 194      # median body height per sheet after scaling (px)
+FOOT_Y = 245        # feet baseline inside the cell (px from the top)
 INSET = 3           # px cut from each cell edge (grid lines)
 KEEP_FRAC = 0.04    # extra components kept if at least this fraction of the body (flying headphones)
 ALPHA_T = 0.25      # matte threshold for the connected components
@@ -28,6 +31,16 @@ AUTO_MIN_A = 0.6    # ... or fainter than this mean alpha -> try GrabCut
 NUMBER_BOX = (0.24, 0.17)  # top-left corner (w, h fractions) holding the frame number
 MODEL_HOME = paths.CACHE / "u2net"  # rembg models cached on Drive
 SPLIT_VERSION = 2  # grid cutting (part of the matte cache key)
+SPRITE_VERSION = 3  # post-processing below (ground, edge colour, harmony, eye scale, WebP)
+GROUND_FRAC = 0.3   # ground is searched in this bottom fraction of the body box ...
+GROUND_HUES = ((58, 170), (200, 340))  # ... with these hues (deg): moss/leaves, blue-purple-pink disco floor
+GROUND_MIN_S = 0.25
+EDGE_SIGMA = 8.0    # px, local background colour estimate for the edge decontamination
+ALPHA_LO, ALPHA_HI = 0.04, 0.94  # alpha below LO -> 0, above HI -> 1 (faint background haze, see-through bodies)
+EYE_CLAMP = (0.8, 1.25)   # eye correction (square root of the eye ratio: sunglasses and headphones hide parts of
+                          # the eyes) stays within this factor of the body-based sheet scale
+HARMONIZE = {"h4": 0.6}   # sheet -> strength of the colour transfer towards the forest sheets (Lab mean/sd)
+WEBP_QUALITY = 90
 
 
 def load_manifest(path=MANIFEST):
@@ -147,6 +160,82 @@ def clean(alpha):
     return alpha * m, lab == body, {"components": int(n), "kept": len(keep)}
 
 
+# ------------------------------------------------------------- touch-up --
+def _hsv(rgb):
+    hsv = np.asarray(Image.fromarray(rgb).convert("HSV"), np.float32)
+    return hsv[..., 0] * (360 / 255), hsv[..., 1] / 255, hsv[..., 2] / 255
+
+
+def remove_ground(rgb, alpha, body):
+    """Zero the moss / leaf / disco-floor pixels in the bottom GROUND_FRAC of the body box (they stick to the feet
+    and come out as part of the body). Returns (alpha, removed pixel count)."""
+    ys = np.nonzero(body)[0]
+    y0 = int(ys.max() - GROUND_FRAC * (ys.max() - ys.min()))
+    h, s, v = _hsv(rgb)
+    g = np.zeros(alpha.shape, bool)
+    for lo, hi in GROUND_HUES:
+        g |= (h >= lo) & (h <= hi)
+    g &= (s >= GROUND_MIN_S) & (v >= 0.1) & (alpha > 0.02)
+    g[:y0] = False
+    g = ndimage.binary_opening(g, iterations=1)
+    lab, n = ndimage.label(g)
+    if n:
+        area = ndimage.sum(g, lab, range(1, n + 1))
+        g = np.isin(lab, 1 + np.flatnonzero(area >= 12))
+        g = ndimage.binary_dilation(g, iterations=1) & (alpha > 0.02)
+    return alpha * ~g, int(g.sum())
+
+
+def decontaminate(rgb, alpha):
+    """Edge colour: solve I = a F + (1 - a) B for F with B the local background colour (blurred from the clearly
+    transparent pixels), so the green forest / purple disco does not shine through wings and fur edges. Alpha is
+    also tightened (ALPHA_LO..ALPHA_HI -> 0..1)."""
+    x = rgb.astype(np.float32)
+    bw = (alpha < 0.1).astype(np.float32)
+    den = ndimage.gaussian_filter(bw, EDGE_SIGMA)[..., None]
+    B = ndimage.gaussian_filter(x * bw[..., None], (EDGE_SIGMA, EDGE_SIGMA, 0)) / np.maximum(den, 1e-4)
+    a = alpha[..., None]
+    F = (x - (1 - a) * B) / np.maximum(a, 0.25)
+    edge = (alpha < 0.97) & (den[..., 0] > 0.02)  # background known nearby
+    out = np.where(edge[..., None], np.clip(F, 0, 255), x).astype(np.uint8)
+    return out, np.clip((alpha - ALPHA_LO) / (ALPHA_HI - ALPHA_LO), 0, 1)
+
+
+def eye_height(rgb, body):
+    """Height (px) of the largest saturated red blob on the body: the big red compound eyes, whose height barely
+    changes with the pose or a head turn. None when there is no clear eye."""
+    h, s, v = _hsv(rgb)
+    red = ((h <= 14) | (h >= 346)) & (s >= 0.55) & (v >= 0.45) & ndimage.binary_dilation(body, iterations=2)
+    lab, n = ndimage.label(ndimage.binary_opening(red, iterations=1))
+    if not n:
+        return None
+    area = ndimage.sum(red, lab, range(1, n + 1))
+    k = int(np.argmax(area))
+    if area[k] < 25:
+        return None
+    ys = np.nonzero(lab == k + 1)[0]
+    return float(ys.max() - ys.min() + 1)
+
+
+def _lab(rgb):
+    import cv2
+    return cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+
+
+def harmonize(rgb, alpha, src, ref, strength):
+    """Lab mean/sd transfer of the visible pixels from the sheet's statistics `src` to `ref`, blended by strength."""
+    import cv2
+    L = _lab(rgb)
+    T = (L - src[0]) / np.maximum(src[1], 1e-3) * ref[1] + ref[0]
+    L = L + strength * (T - L) * (alpha[..., None] > 0)
+    return cv2.cvtColor(np.clip(L, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+
+
+def _lab_stats(items):
+    v = np.concatenate([_lab(rgb)[a > 0.5] for rgb, a in items])
+    return v.mean(0), v.std(0)
+
+
 # ------------------------------------------------------------------ place --
 def place(rgb, alpha, body, scale):
     """Scale the cut-out and put it in a CELL x CELL RGBA tile, feet at FOOT_Y, legs centred."""
@@ -171,7 +260,7 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
     """All frames -> out/frames/<id>.png, out/atlas.png + atlas.json, out/preview.png, out/report.json."""
     out = Path(out)
     rep_p = out / "report.json"
-    if rep_p.exists() and not force:
+    if rep_p.exists() and not force and json.loads(rep_p.read_text()).get("version") == SPRITE_VERSION:
         print(f"[skip] {rep_p} exists")
         return json.loads(rep_p.read_text())
     m = load_manifest()
@@ -202,7 +291,7 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
         ag = matte(fid, rgb, "grabcut")
         return (ag, "grabcut") if _body_stats(ag)[0] > hr + 0.15 or mr < AUTO_MIN_A else (ar, "rembg")
 
-    cutouts = {}
+    cutouts, eyes = {}, {}
     for s, sh in m["sheets"].items():
         cols, rows = sh["grid"]
         for (r, c, rgb), num in zip(split(Path(raw) / sh["file"], cols, rows), sh["numbers"]):
@@ -213,17 +302,41 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
             if not body.any():
                 print(f"[warn] {fid}: no foreground")
                 continue
-            cutouts[fid] = (rgb, a, body, r, info)
+            a, n_ground = remove_ground(rgb, a, body)
+            a, body, _ = clean(a)
+            if not body.any():
+                print(f"[warn] {fid}: nothing left after the ground removal")
+                continue
+            rgb2, a = decontaminate(rgb, a)
+            eyes[fid] = eye_height(rgb, body)  # before the colour harmony shifts the reds
+            cutouts[fid] = (rgb2, a, body, r, {**info, "ground_px": n_ground})
         print(f"  {s}: {sum(k.startswith(s) for k in cutouts)} frames cut")
-    # per sheet: median body height -> TARGET_H (the sheets draw the fly at one size; a per-row median blew up rows
-    # whose mattes were poor)
+    # colour: pull the disco sheet towards the forest sheets (the clips mix sheets)
+    ref = _lab_stats([(v[0], v[1]) for f, v in cutouts.items() if f[:2] not in HARMONIZE])
+    for sh, k in HARMONIZE.items():
+        ids_sh = [f for f in cutouts if f[:2] == sh]
+        if not ids_sh:
+            continue
+        src = _lab_stats([(cutouts[f][0], cutouts[f][1]) for f in ids_sh])
+        for f in ids_sh:
+            rgb, a, body, r, info = cutouts[f]
+            cutouts[f] = (harmonize(rgb, a, src, ref, k), a, body, r, info)
+    # scale: per sheet, median body height -> TARGET_H; then per frame, the eye height -> the sheet's median eye
+    # height at that scale (a lying, falling or close-up fly keeps the character's size), clamped to EYE_CLAMP.
+    # Per sheet, because the AI sheets draw different head-to-body proportions.
     sheet_h = {}
     for fid, (rgb, a, body, r, info) in cutouts.items():
         ys = np.nonzero(body)[0]
         sheet_h.setdefault(fid[:2], []).append(ys.max() - ys.min())
+    sc_body = {fid: TARGET_H / float(np.median(sheet_h[fid[:2]])) for fid in cutouts}
+    target_eye = {sh: float(np.median([eyes[f] * sc_body[f] for f in cutouts if f[:2] == sh and eyes[f]] or [0]))
+                  for sh in {f[:2] for f in cutouts}}
     tiles, frames = {}, {}
     for fid, (rgb, a, body, r, info) in cutouts.items():
-        sc = TARGET_H / float(np.median(sheet_h[fid[:2]]))
+        sc = sc_body[fid]
+        if eyes[fid] and target_eye[fid[:2]]:
+            sc = float(np.clip(sc * np.sqrt(target_eye[fid[:2]] / sc / eyes[fid]), sc * EYE_CLAMP[0], sc * EYE_CLAMP[1]))
+        info = {**info, "eye_px": eyes[fid], "scale_body": round(sc_body[fid], 3)}
         tile, pinfo = place(rgb, a, body, sc)
         tile.save(out / "frames" / f"{fid}.png")
         lab = m["frames"][fid]
@@ -242,6 +355,7 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
                    "spriteSourceSize": {"x": 0, "y": 0, "w": CELL, "h": CELL}, "sourceSize": {"w": CELL, "h": CELL},
                    "anchor": {"x": 0.5, "y": FOOT_Y / CELL}}
     atlas.save(out / "atlas.png", optimize=True)
+    atlas.save(out / "atlas.webp", quality=WEBP_QUALITY, method=6)  # the player's copy
     clips = {k: {**{kk: vv for kk, vv in v.items() if kk != "frames"},
                  "frames": [f for f in v["frames"] if f in jf]} for k, v in m["clips"].items()}
     meta = {"app": "sinek-duet flyduet.sprites", "image": "atlas.png", "format": "RGBA8888",
@@ -249,13 +363,18 @@ def build(backend="rembg", model="isnet-general-use", out=OUT, raw=paths.ASSETS_
             "clips": {k: {kk: vv for kk, vv in v.items() if kk != "frames"} for k, v in clips.items()},
             "text_frames": [f for f in ids if frames[f]["text"]],
             "labels": {f: {k: frames[f][k] for k in ("move", "mood", "hp")} for f in ids},
-            "matting": f"{backend}" + (f" ({model})" if backend in ("rembg", "auto") else "")}
+            "matting": f"{backend}" + (f" ({model})" if backend in ("rembg", "auto") else ""),
+            "version": SPRITE_VERSION,
+            "target_eye_px": {k: round(v, 1) for k, v in target_eye.items()}}
     (out / "atlas.json").write_text(json.dumps({"frames": jf, "animations": {k: v["frames"] for k, v in clips.items()},
                                                 "meta": meta}))
     preview(tiles, ids, frames, out / "preview.png")
     fem = female(lambda rgb: best("female", rgb)[0], raw, out)
     rep = {"n_frames": len(frames), "in_atlas": len(ids), "atlas_px": [atlas.width, atlas.height],
-           "atlas_mb": round((out / "atlas.png").stat().st_size / 1e6, 2), "matting": meta["matting"],
+           "atlas_mb": round((out / "atlas.png").stat().st_size / 1e6, 2),
+           "atlas_webp_mb": round((out / "atlas.webp").stat().st_size / 1e6, 2), "version": SPRITE_VERSION,
+           "ground_removed": [f for f in frames if frames[f].get("ground_px")],
+           "no_eye": [f for f in frames if not frames[f].get("eye_px")], "matting": meta["matting"],
            "grabcut_frames": [f for f in frames if frames[f].get("matte") == "grabcut"],
            "clipped": [f for f in ids if frames[f]["clipped"]], "text_frames": meta["text_frames"],
            "skipped": {f: frames[f]["skip"] for f in frames if frames[f]["skip"]},
@@ -269,7 +388,11 @@ def female(cut, raw=paths.ASSETS_RAW, out=OUT, box=(1490, 200, 1884, 835)):
     """The female with the pink bow, cut from the poster (right edge, so she is cropped there): sprites/female.png.
     She stands for the virtual female input (ppk23/ppk25 GRNs, LC10a) on the stage."""
     rgb = np.asarray(Image.open(Path(raw) / "afis-capkin-ve-disi.png").convert("RGB").crop(box))
-    a, body, info = clean(cut(np.ascontiguousarray(rgb)))
+    rgb = np.ascontiguousarray(rgb)
+    a, body, info = clean(cut(rgb))
+    a, _ = remove_ground(rgb, a, body)
+    a, body, _ = clean(a)
+    rgb, a = decontaminate(rgb, a)
     ys, xs = np.nonzero(a > 0.1)
     im = Image.fromarray(np.dstack([rgb, (a * 255).astype(np.uint8)]), "RGBA").crop(
         (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))

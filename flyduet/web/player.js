@@ -1,5 +1,6 @@
 // Sinek Düeti player: reads timeline.json (made by flyduet.song.score_song) and animates the fly while the song
-// plays. The animation clock is the Web Audio clock, so picture and sound cannot drift apart.
+// plays. The animation clock is the Web Audio clock, so picture and sound cannot drift apart. The fly is the
+// cut-out rig of rig.js when rig/ is there (?sprites=1 forces the older sprite-atlas frames).
 "use strict";
 
 const BAR_ORDER = ["flirt", "grumpy", "music", "funny", "energy"];
@@ -14,6 +15,7 @@ const LISTEN_DANCE = 0.3;    // "Müzik Hissi" above this: the idle fly grooves 
 const TIRED = 0.12;          // "Yaşam Enerjisi" below this: tired pose (design)
 const FINALE_S = 4.5;        // the female's verdict scene after the song (design)
 const HEARTS = 5;            // heart meter pips above the female (design)
+const FEM_X = 0.85, FEM_H = 0.44;  // the female (rig): x as a fraction of the stage width, height of the stage
 
 const $ = (id) => document.getElementById(id);
 const S = { songs: [], tl: null, sheet: null, female: null, ctx: null, buf: {}, src: [], t0: 0, pos: 0,
@@ -148,13 +150,15 @@ function prepare() {
   }
   // facing and x position, integrated window by window (design: walk forward, moonwalk backward, bounce)
   S.xs = new Float32Array(n); S.face = new Int8Array(n);
-  let x = 0, face = 1;
+  S.faceT = new Float32Array(n).fill(-1);  // when the current facing began (-1: from the start, no flip shown)
+  let x = 0, face = 1, faceT = -1;
   for (let w = 0; w < n; w++) {
     if (S.moveAt[w] === "turn" && S.dirAt[w]) face = S.dirAt[w] === "L" ? -1 : 1;
     const v = S.moveAt[w] === "walk" ? face : S.moveAt[w] === "moonwalk" ? -face : 0;
     x += v * SPEED * win;
     if (x > 0.28 || x < -0.28) { x = Math.max(-0.28, Math.min(0.28, x)); face = -face; }
-    S.xs[w] = x; S.face[w] = face;
+    if (w && face !== S.face[w - 1]) faceT = w * win;
+    S.xs[w] = x; S.face[w] = face; S.faceT[w] = faceT;
   }
   buildBars();
   buildTable();
@@ -254,6 +258,19 @@ async function initStage() {
   S.fly = new PIXI.Sprite(PIXI.Texture.EMPTY);
   S.fly.anchor.set(0.5, S.sheet ? S.sheet.data.meta.foot_y / S.sheet.data.meta.cell : 0.95);
   S.app.stage.addChild(S.fly);
+  if (!new URLSearchParams(location.search).has("sprites")) {
+    try {
+      S.rig = await FlyRig.load("rig/");
+      S.app.stage.addChild(S.rig.root);
+      S.fly.visible = false;
+      if (S.rig.female) {  // the whole female from the love card, moved by FlyRig.femalePose
+        if (!S.femaleSprite) { S.femaleSprite = new PIXI.Sprite(); S.app.stage.addChildAt(S.femaleSprite, 1); }
+        S.femaleSprite.texture = S.rig.female.tex;
+        S.femaleSprite.anchor.set(S.rig.female.anchor[0], S.rig.female.anchor[1]);
+        S.femaleRig = true;
+      }
+    } catch (e) { S.rig = null; console.warn("rig not loaded, using the sprite atlas", e); }
+  }
   S.notes = new PIXI.Container();
   S.app.stage.addChild(S.notes);
   S.femaleLabel = new PIXI.Text("sanal dişi", { fill: "#ff9cc6", fontSize: 13, fontFamily: "Trebuchet MS" });
@@ -293,8 +310,8 @@ function drawBackground(W, H, music) {
 function clipFor(t, w) {
   const tl = S.tl, c = tl.character, meta = S.sheet ? S.sheet.data.meta.clips : {};
   const st = S.sheet ? S.sheet.data.animations.startle : null;
-  if (st && meta.startle) {
-    const len = st.length / meta.startle.fps;
+  if (S.rig || (st && meta.startle)) {
+    const len = S.rig ? FlyRig.STARTLE_S : st.length / meta.startle.fps;
     for (const e of tl.events.startle || []) {
       if (t >= e && t < e + len) return { name: "startle", t0: e, once: true, label: "startle" };
     }
@@ -316,6 +333,27 @@ function render(t) {
   drawBackground(W, H, c.bars.music[w]);
   const clip = clipFor(t, w);
   const groundY = H * 0.9;
+  const shift = S.femaleSprite && S.femaleSprite.visible ? W * 0.1 : 0;
+  let x, y;
+  if (S.rig) {
+    // x glides between the windows; turning flips the fly through a thin edge-on moment
+    const fw = Math.min(n - 1, w + 1), fr = t / win - w;
+    const xs = S.xs[w] + (S.xs[fw] - S.xs[w]) * Math.max(0, Math.min(1, fr));
+    if (S.femaleRig && S.femaleSprite.visible) {
+      // his walking range (xs: -0.28..0.28) is fitted between the left edge and the female, so he never walks
+      // into her, whatever the stage's shape
+      const lo = W * 0.06 + H * 0.2, hi = W * FEM_X - H * FEM_H * 0.45 - H * 0.2;
+      x = lo + ((xs + 0.28) / 0.56) * Math.max(0, hi - lo);
+    } else x = W / 2 + xs * W - shift;
+    const face = S.face[w], ft = S.faceT[w];
+    const fp = ft < 0 ? 1 : Math.max(0, Math.min(1, (t - ft) / FlyRig.FLIP_S));
+    const flip = face * (fp >= 1 ? 1 : 2 * fp * fp * (3 - 2 * fp) - 1);
+    const scale = (H * 0.62) / S.rig.height;  // ground to the top of the headphones: 62 % of the stage
+    const mode = tl.answer.modes[w];
+    FlyRig.draw(S.rig, clip, t, { bpm: tl.song.tempo_bpm, music: c.bars.music[w], mode, singing: mode !== "quiet",
+                                  ipi: tl.answer.ipi.ipi_ms }, x, groundY, scale, flip);
+    y = groundY;
+  } else {
   if (S.sheet) {
     const frames = S.sheet.data.animations[clip.name] || S.sheet.data.animations.idle;
     const fps = (S.sheet.data.meta.clips[clip.name] || { fps: 4 }).fps;
@@ -326,8 +364,8 @@ function render(t) {
   const sc = (H * 0.78) / (S.sheet ? S.sheet.data.meta.cell : 224);
   const face = S.face[w];
   S.fly.scale.set(sc * face, sc);
-  let x = W / 2 + S.xs[w] * W - (S.femaleSprite && S.femaleSprite.visible ? W * 0.1 : 0);
-  let y = groundY;
+  x = W / 2 + S.xs[w] * W - shift;
+  y = groundY;
   if (clip.name === "fly") {
     const a = Math.min(1, (t - clip.t0) / 0.6);
     y -= H * 0.18 * a + Math.sin(t * 14) * 4;
@@ -336,8 +374,31 @@ function render(t) {
   if (clip.name === "dance") { y -= Math.abs(Math.sin(t * Math.PI * (tl.song.tempo_bpm || 120) / 60)) * 6; }
   S.fly.skew.x = clip.name === "sing" ? Math.sin(t * 2 * Math.PI * 9) * 0.04 : 0;
   S.fly.position.set(x, y);
+  }
   const fin = S.fem && t >= songDur() ? t - songDur() : null;
-  if (S.femaleSprite) {
+  if (S.femaleSprite && S.femaleRig) {
+    const fh = H * FEM_H, fs = fh / S.femaleSprite.texture.height;
+    const o = FlyRig.femalePose({ t, bpm: tl.song.tempo_bpm, heart: S.fem ? S.fem.heart[w] || 0 : 0.5,
+                                  singing: tl.answer.modes[w] !== "quiet", fin,
+                                  decision: S.fem ? S.fem.verdict.decision : null });
+    const fx = W * FEM_X + o.dx * fh, fy = groundY + 2 + o.dy * fh;
+    const fe = S.femaleSprite;
+    fe.scale.set(fs * o.sx * o.mirror, fs * o.sy);
+    fe.skew.x = -Math.atan(o.lean);
+    fe.rotation = o.rot;
+    fe.position.set(fx, fy);
+    fe.alpha = o.alpha;
+    S.femaleLabel.visible = fe.visible;
+    S.femaleLabel.position.set(fx - S.femaleLabel.width / 2, groundY - fh * 1.12);
+    S.femaleLabel.alpha = o.alpha;
+    S.hearts.visible = !!S.fem && fe.visible;
+    if (S.fem) {
+      const k = Math.round((S.fem.heart[w] || 0) * HEARTS);
+      S.hearts.text = "♥".repeat(k) + "♡".repeat(HEARTS - k);
+      S.hearts.position.set(fx - S.hearts.width / 2, groundY - fh * 1.12 - 24);
+      S.hearts.alpha = o.alpha;
+    }
+  } else if (S.femaleSprite) {
     const fs = (H * 0.55) / S.femaleSprite.texture.height;
     let fx = W * 0.86, away = false;
     if (fin !== null && S.fem.verdict.decision !== "accept") {  // design: she turns away and leaves
