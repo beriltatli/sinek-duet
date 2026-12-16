@@ -48,9 +48,9 @@ The listening score rises with each beat. Loud beats also fire the Giant Fiber.
   demo songs never trigger moonwalk, groom or fly.
 - **Beat rule (design):** regular loud beats would startle the fly all the time. The player shows the first startle and lets
   him dance to the tempo while the beat goes on. The scores keep every event.
-- **Brain panel:** shows the neurons that fire at each moment, with their names, jobs and rates.
+- **Bilim modu (science mode):** a checkbox that opens the scores and a brain map whose dots brighten with activity.
 
-<p align="center"><img src="docs/img/science.webp" width="760" alt="Brain panel with the active neuron groups listed by job"></p>
+<p align="center"><img src="docs/img/science.webp" width="760" alt="Science mode: scores over time and the brain map"></p>
 
 ## How it works
 

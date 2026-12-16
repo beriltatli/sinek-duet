@@ -34,16 +34,13 @@ async function boot() {
   for (const s of S.songs) sel.add(new Option(s.title, s.id));
   const want = new URLSearchParams(location.search).get("song");
   if (want && S.songs.some((s) => s.id === want)) sel.value = want;
-  if (want) $("own-hint").classList.add("hidden");  // opened by the Colab upload interface
   sel.onchange = () => loadSong(sel.value);
   $("answer").onchange = () => { if (S.playing) { pause(); play(); } };
   $("play").onclick = () => (S.playing ? pause() : play());
-  const sci = $("science");
-  sci.onchange = () => {
-    document.body.classList.toggle("sci", sci.checked);
-    $("science-panel").classList.toggle("hidden", !sci.checked);
+  $("science").onchange = (e) => {
+    document.body.classList.toggle("sci", e.target.checked);
+    $("science-panel").classList.toggle("hidden", !e.target.checked);
   };
-  sci.onchange();  // open from the start: the brain map is part of the show
   $("own-file").onchange = ownFile;
   await initStage();
   try {
@@ -576,53 +573,23 @@ function science(t, w, clip) {
     `(${ipi.measured_ipi_ms && ipi.strength >= 0.1 ? "modelden ölçülen" : "literatür varsayılanı"}) · ` +
     `şarkı eşiği ${tl.answer.sing_rule.threshold_z} z, şarkı motoru en fazla ${tl.answer.sing_rule.max_song_motor_z} z</div>`;
   $("sci-now").innerHTML = html;
-  brain(w);
+  brain(w, roles);
 }
 
-// Recorded groups by job, for the brain map: [title, colour, {role: what it does}]. The colours stay apart for
-// colour-blind viewers. Groups that are not listed here are drawn as silent grey dots.
-const BRAIN_GROUPS = [
-  ["İşitme", "#338ced", { "AMMC-B1 candidates": "ilk işitme nöronları", "AMMC-B2/LN candidates": "işitme, baskılayıcı",
-    aPN1: "şarkıyı beyne taşıyan", vPN1: "şarkı işitme", vpoEN: "şarkı işitme", WED118: "işitme ara durağı" }],
-  ["Hareket komutu", "#d28e05", { "jump: DNp01 (GF)": "dev lif, irkilip kaçma", "turn: DNa02": "dönme", "turn: DNa01": "dönme",
-    "walk: DNp09": "ileri yürüme", "moonwalk: MDN": "geri yürüme", "groom: DNg11": "temizlenme",
-    "groom: aDN1/aDN2": "anten temizleme", "fly: DNg02": "uçuş", "fly: DNa08": "uçuş" }],
-  ["Kur ve şarkı", "#e24d8b", { "P1 (pC1_*)": "kur kararı", pIP10: "şarkı komutu", pMP2: "şarkı komutu", DNp13: "kur, inen nöron",
-    dPR1: "pulse şarkı devresi", vPR6: "pulse şarkı devresi", TN1a: "sine şarkı devresi", vPR9: "şarkı devresi", dMS2: "şarkı devresi",
-    vMS11: "şarkı devresi", vMS12: "şarkı devresi", vPR13: "şarkı devresi", dMS1: "şarkı devresi", "wing direct MNs": "kanat kasları" }],
-];
-const FIRING_HZ = 0.5;   // a group counts as firing above this mean rate per neuron (design)
-const BRAIN_SMOOTH = 5;  // windows (250 ms) averaged, so the map glows instead of flickering
-
-function brain(w) {
+function brain(w, active) {
   const cv = $("sci-brain"), g = cv.getContext("2d"), b = S.brain;
   if (!b || !S.brainImg) return;
   g.clearRect(0, 0, cv.width, cv.height);
   g.drawImage(S.brainImg, 0, 0, cv.width, cv.height);
-  const rate = (role) => {
-    const v = S.tl.roles_hz[role];
-    if (!v) return 0;
-    const part = v.slice(Math.max(0, w - BRAIN_SMOOTH + 1), w + 1);
-    return part.reduce((x, y) => x + y, 0) / part.length;
-  };
-  g.fillStyle = "rgba(150,140,155,.45)";
-  for (const pts of Object.values(b.roles)) for (const [x, y] of pts) g.fillRect(x * cv.width - 1, y * cv.height - 1, 2, 2);
-  let html = "";
-  for (const [title, col, roles] of BRAIN_GROUPS) {
-    const on = Object.keys(roles).map((r) => [r, rate(r)]).filter((x) => x[1] >= FIRING_HZ).sort((x, y) => y[1] - x[1]);
-    for (const [r, hz] of on) {
-      const rad = 2 + 1.3 * Math.sqrt(hz);
-      for (const [x, y] of b.roles[r] || []) {
-        g.fillStyle = col + "40"; g.beginPath(); g.arc(x * cv.width, y * cv.height, rad * 1.9, 0, 7); g.fill();
-        g.fillStyle = col; g.beginPath(); g.arc(x * cv.width, y * cv.height, rad, 0, 7); g.fill();
-      }
-    }
-    html += `<div class="bgroup"><b><i style="background:${col}"></i>${title}</b> ` +
-      (on.length ? on.map(([r, hz]) => `<span>${r.replace(/^.*: /, "")} <small>${roles[r]}, ${hz.toFixed(1)} Hz</small></span>`).join("")
-                 : "<span class='off'>sessiz</span>") + "</div>";
+  for (const [role, pts] of Object.entries(b.roles)) {
+    const z = (S.tl.roles_z_vs_alone[role] || S.tl.roles_z[role] || [0])[w] || 0;
+    const a = Math.max(0.15, Math.min(1, z / 5));
+    const on = active.includes(role);
+    g.fillStyle = on ? `rgba(255,111,174,${a})` : `rgba(242,193,78,${a})`;
+    const r = on ? 4.5 : 2.5;
+    for (const [x, y] of pts) { g.beginPath(); g.arc(x * cv.width, y * cv.height, r, 0, 7); g.fill(); }
   }
-  $("brain-now").innerHTML = html;
-  $("brain-note").textContent = "Hücre gövdelerinin gerçek konumu (MaleCNS v1.0). Büyük nokta = daha hızlı ateşleme (model, son 250 ms); gri = sessiz.";
+  $("brain-note").textContent = b.note;
 }
 
 function status(s) { $("status").textContent = s; }

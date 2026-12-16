@@ -265,7 +265,7 @@ def gradio_app(share=True, preset="stable"):
             shutil.copy2(f, LIVE / f.name)
         add_song(LIVE, tl_dir, Path(path).stem, audio_path=path)  # session copy only, not on Drive
         url = _file_url(LIVE / "index.html") + f"?song={tl['id']}"
-        frame = f'<iframe src="{url}" style="width:100%;height:1750px;border:0;border-radius:12px"></iframe>'
+        frame = f'<iframe src="{url}" style="width:100%;height:1000px;border:0;border-radius:12px"></iframe>'
         a = tl["answer"]
         txt = (f"**{tl['id']}** · tempo {tl['song']['tempo_bpm']} BPM · ton {tl['song']['key']} · "
                f"şarkı penceresi oranı {a['fraction']} · IPI {a['ipi']['ipi_ms']:.1f} ms "
