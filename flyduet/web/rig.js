@@ -16,6 +16,7 @@ const FlyRig = (() => {
   const WING_REST = -0.75;    // wing angle (rad, + = tip up): folded back over the abdomen
   const TRIPOD = [0, 1, 0, 1, 0, 1];  // walking gait: front+hind near with middle far, and the other three
 
+  const SHOW_PHONES = false;  // the fly wears no headphones (design choice); true brings them back
   const SHADOW_K = 0.001;     // shadow: drawn 1000x, see build()
   const OUTLINE = 0.007;      // body units: dark rim round the front legs while they are in front of the face
 
@@ -320,6 +321,7 @@ const FlyRig = (() => {
     R.wingNear.rotation = p.wN; R.wingNear.scale.x = p.wS; R.wingNear.alpha = p.wA;
     R.wingFar.rotation = p.wF; R.wingFar.alpha = p.wA;
     for (const ph of R.phones) {
+      ph.visible = SHOW_PHONES;
       ph.position.set(R.hp.x + p.phX, R.hp.y + p.phY);
       ph.rotation = R.hp.tilt + p.phR; ph.alpha = p.phA;
     }

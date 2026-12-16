@@ -101,7 +101,7 @@ def bubbles(tl, b, win_s):
     if b["music"].max() < SILENT_BAR:
         cand.append((1, 0.5, "Müzik varsa gelirim…", f"dinleme skoru en fazla {listen.max():.1f} z"))
     for i, t in enumerate(ev.get("startle", [])[:2]):
-        cand.append((2, t, "Hıh." if i else "Ayy, kulaklığım!", "Giant Fiber (DNp01) irkilmesi"))
+        cand.append((2, t, "Hıh." if i else "Ayy, ne oluyor?!", "Giant Fiber (DNp01) irkilmesi"))
     sing = [m for m in moves if m["move"] == "sing"]
     if sing:
         w0 = int(sing[0]["t0"] / win_s)

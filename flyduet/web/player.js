@@ -7,11 +7,13 @@ const BAR_ORDER = ["flirt", "grumpy", "music", "funny", "energy"];
 const PIPS = 7;
 const MOVE_TR = {
   idle: "bekleme", listen: "dinliyor", walk: "ileri yürüyüş", turn: "dönüş", sing: "tek kanat şarkı",
-  groom: "saç düzeltme", fly: "uçarak gelme", moonwalk: "moonwalk", startle: "zıplama, kulaklık fırlıyor",
-  tired: "yorgun",
+  groom: "saç düzeltme", fly: "uçarak gelme", moonwalk: "moonwalk", startle: "irkilip zıplama",
+  tired: "yorgun", beat: "ritme uyup dans",
 };
 const SPEED = 0.12;          // walk / moonwalk speed, stage widths per second (design)
 const LISTEN_DANCE = 0.3;    // "Müzik Hissi" above this: the idle fly grooves (design)
+const BEAT_GAP_S = 3.5;      // startles closer than this follow a steady beat: only the first is shown, then he dances (design)
+const DANCE_MIN_S = 0.8;     // shorter breaks in that dance are bridged
 const TIRED = 0.12;          // "Yaşam Enerjisi" below this: tired pose (design)
 const FINALE_S = 4.5;        // the female's verdict scene after the song (design)
 const HEARTS = 5;            // heart meter pips above the female (design)
@@ -148,6 +150,25 @@ function prepare() {
       S.moveAt[w] = m.move; S.dirAt[w] = m.dir || null;
     }
   }
+  // Loud regular beats fire the Giant Fiber again and again. Showing every startle would hide all other moves, so
+  // only the first one of a run is shown; during the run he dances while the music bar is up (also instead of
+  // "turn", which the virtual female causes in silence too). The events, bars and scores keep every startle.
+  const ev = tl.events.startle || [];
+  S.startles = ev.filter((e, i) => !i || e - ev[i - 1] > BEAT_GAP_S);
+  S.beatDance = new Array(n).fill(false);
+  for (let i = 1; i < ev.length; i++) {
+    if (ev[i] - ev[i - 1] > BEAT_GAP_S) continue;
+    const end = i === ev.length - 1 || ev[i + 1] - ev[i] > BEAT_GAP_S ? ev[i] + 1.5 * (ev[i] - ev[i - 1]) : ev[i];
+    for (let w = Math.floor(ev[i - 1] / win); w < Math.min(n, Math.ceil(end / win)); w++) {
+      S.beatDance[w] = tl.character.bars.music[w] > LISTEN_DANCE;
+    }
+  }
+  const gap = Math.round(DANCE_MIN_S / win);
+  for (let w = 1, off = 0; w < n; w++) {
+    if (!S.beatDance[w]) { if (S.beatDance[w - 1]) off = w; continue; }
+    if (off && !S.beatDance[w - 1] && w - off < gap) S.beatDance.fill(true, off, w);
+  }
+  for (let w = 0; w < n; w++) if (S.beatDance[w] && ["turn", "idle"].includes(S.moveAt[w])) S.moveAt[w] = "beat";
   // facing and x position, integrated window by window (design: walk forward, moonwalk backward, bounce)
   S.xs = new Float32Array(n); S.face = new Int8Array(n);
   S.faceT = new Float32Array(n).fill(-1);  // when the current facing began (-1: from the start, no flip shown)
@@ -198,7 +219,9 @@ function buildTable() {
   }
   rows.push(["Dans hareketi", "İnen nöronların z-skoru (dişisiz sessizliğe göre); eşik, histerezis, 600 ms klip",
              "nöron aktivitesi ölçülen (model), seçim kuralı tasarım"]);
-  rows.push(["Zıplama, kulaklık fırlaması", "Giant Fiber (DNp01) z ≥ 4, 1 s bekleme", "ölçülen (model)"]);
+  rows.push(["İrkilip zıplama", "Giant Fiber (DNp01) z ≥ 4, 1 s bekleme; düzenli vuruşlarda yalnızca ilki gösterilir",
+             "olay ölçülen (model), gösterim kuralı tasarım"]);
+  rows.push(["Ritme uyup dans", "düzenli vuruş sürerken ve Müzik Hissi yüksekken; tempo şarkının sinyal işlemesinden", "tasarım"]);
   const sr = tl.answer.sing_rule;
   rows.push(["Cevap şarkısı: ne zaman, pulse mu sine mı",
              `şarkı motoru skorunun en yüksek %25'lik pencereleri ve en az 1 z (bu şarkıda eşik ${sr.threshold_z} z, ` +
@@ -312,13 +335,14 @@ function clipFor(t, w) {
   const st = S.sheet ? S.sheet.data.animations.startle : null;
   if (S.rig || (st && meta.startle)) {
     const len = S.rig ? FlyRig.STARTLE_S : st.length / meta.startle.fps;
-    for (const e of tl.events.startle || []) {
+    for (const e of S.startles) {
       if (t >= e && t < e + len) return { name: "startle", t0: e, once: true, label: "startle" };
     }
   }
   const m = S.moveAt[w];
   let t0 = 0;
   for (let k = w; k >= 0 && S.moveAt[k] === m; k--) t0 = k * tl.window_ms / 1000;
+  if (m === "beat") return { name: "dance", t0, label: "beat" };
   if (m !== "idle") return { name: m, t0, label: m };
   if (c.bars.energy[w] < TIRED) return { name: "tired", t0, label: "tired" };
   if (c.bars.music[w] > LISTEN_DANCE) return { name: "dance", t0, label: "listen" };
@@ -426,7 +450,7 @@ function render(t) {
   $("now").textContent = fin !== null
     ? `Dişinin kararı: ${S.fem.verdict.decision === "accept" ? "kabul" : "ret"} (karar kuralı tasarım)`
     : `${t.toFixed(1)} s · ${MOVE_TR[clip.label] || clip.label}` +
-      (clip.label === "listen" || clip.label === "idle" || clip.label === "tired" ? " (tasarım)" : "") +
+      (clip.label === "listen" || clip.label === "idle" || clip.label === "tired" || clip.label === "beat" ? " (tasarım)" : "") +
       (mode !== "quiet" ? ` · şarkı: ${mode}` : "");
   bars(w);
   mood(fin !== null && S.fem.verdict.decision === "accept" ? "aska-doyamiyorum" : c.mood[w]);
@@ -484,9 +508,12 @@ function burst(fin, W, H, groundY) {
   }
 }
 
+// timelines scored before the headphones were removed still carry the old startle line
+const fixBubbles = (bs) => bs.map((b) => b.text === "Ayy, kulaklığım!" ? { ...b, text: "Ayy, ne oluyor?!" } : b);
+
 function bubble(t, fin) {
   const b = fin != null ? { text: S.fem.verdict.text, because: S.fem.verdict.because }
-    : S.tl.character.bubbles.find((b) => t >= b.t && t < b.t + b.dur);
+    : fixBubbles(S.tl.character.bubbles).find((b) => t >= b.t && t < b.t + b.dur);
   const el = $("bubble");
   el.classList.toggle("hidden", !b);
   if (b) { el.querySelector(".text").textContent = b.text; el.querySelector(".why").textContent = "çünkü: " + b.because; }
@@ -529,11 +556,11 @@ function science(t, w, clip) {
   g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, cv.height); g.stroke();
   // current move and the neurons that chose it
   const seg = tl.moves.find((m) => t >= m.t0 && t < m.t1) || { move: "idle" };
-  const roles = clip.name === "startle" ? ["jump: DNp01 (GF)"] : seg.roles || [];
+  const roles = clip.name === "startle" ? ["jump: DNp01 (GF)"] : clip.label === "beat" ? [] : seg.roles || [];
   const zOf = (r) => (tl.roles_z_vs_alone[r] || tl.roles_z[r] || [])[w];
   const hz = (r) => (tl.roles_hz[r] || [])[w];
   let html = `<b>${MOVE_TR[clip.label] || clip.label}</b>` +
-    (roles.length ? " ← seçen nöronlar:" : " (hiçbir hareket grubu eşiği geçmiyor)");
+    (roles.length ? " ← seçen nöronlar:" : clip.label === "beat" ? " (tasarım: düzenli vuruşlarda irkilme ve dönüş yerine dans gösterilir)" : " (hiçbir hareket grubu eşiği geçmiyor)");
   for (const r of roles) {
     if (r === "song-motor score") { html += `<div class="role"><span>şarkı motoru skoru</span><span>${tl.scores.song_motor[w].toFixed(1)} z</span></div>`; continue; }
     const z = zOf(r), h = hz(r);
