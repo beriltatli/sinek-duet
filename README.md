@@ -1,25 +1,85 @@
 # Sinek Düeti: Küçük Ama Efsane
 
-A cartoon fruit fly that listens to your song, picks its moves and answers with a courtship song. The choices come
-from a leaky integrate-and-fire (LIF) simulation of the complete male fly connectome (MaleCNS v1.0). In the last act
-a female brain connectome (FlyWire 783) hears the male's answer and accepts or rejects it.
+<p align="center"><img src="docs/img/dance.webp" width="640" alt="The cartoon fruit fly dances to the demo song while the female listens"></p>
 
-**These are predictions of a connectome-based model, not measurements of a real fly.** The simulation selects the
-moves; how the character looks is design.
+A cartoon fruit fly listens to your song, dances and answers with a courtship song. A simulation of the complete
+wiring diagram of a male fruit fly's nervous system (166,700 neurons, 124 million synapses) hears the music first, and its
+neurons drive the show. At the end a female fly's brain (FlyWire 783) hears his answer and accepts or rejects it.
+
+> **These are predictions of a connectome-based model, not measurements of a real fly.** How the character looks, and
+> some display rules, are design. The app labels which is which.
+
+[Which parts of the brain work?](#which-parts-of-the-brain-work) · [The app](#the-app) · [How it works](#how-it-works) ·
+[Run it](#run-it-on-colab) · [Results](#results-including-the-negative-ones) · [Licences](#data-licences-citations)
+
+## Which parts of the brain work?
+
+![Brain and nerve cord maps for music alone, silence with the female, and both together](docs/img/brain.png)
+
+Music alone activates the hearing neurons at the top of the brain and the Giant Fiber, the escape neuron. The song circuit in
+the nerve cord and the turning and walking neurons fire when the virtual female is present, with or without music.
+
+| Where | Neuron groups | Job | What drives them in the model |
+|---|---|---|---|
+| Antenna (not on the map) | JO-A, JO-B, JO-D | Turn sound into spikes | The song (this is the model's input) |
+| Brain, hearing | AMMC-B1 and AMMC-B2/LN candidates, aPN1 | First hearing stations | Music |
+| Brain to nerve cord, escape | Giant Fiber (DNp01) | Startle and jump | Loud beats |
+| Brain to nerve cord, movement | DNa02, DNp09 | Turning, walking forward | The female |
+| Brain, courtship | P1 / pC1 | Decision to court | The female, weakly (0.33 Hz) |
+| Brain to nerve cord, song | pIP10, DNp13, pMP2 | Courtship and song commands | The female |
+| Nerve cord, song circuit | TN1a, vPR9, dMS2, dPR1 | Rhythm of the song | The female |
+| Nerve cord, wings | Wing motor neurons | Move the wings | The female |
+
+![Mean firing rate of every recorded neuron group in three conditions](docs/img/rates.png)
+
+The song does not reach the courtship circuit in this model: adding music barely changes the pink bars. See
+[Results](#results-including-the-negative-ones).
+
+![Listening score and Giant Fiber firing over 20 seconds of the demo song](docs/img/time.png)
+
+The listening score rises with each beat. Loud beats also fire the Giant Fiber.
+
+## The app
+
+![The player: stage, meters, mood card and controls](docs/img/app.webp)
+
+- **Meters:** Çapkınlık (flirt), Huysuzluk (grumpy), Müzik Hissi (music), Komiklik (funny) and Yaşam Enerjisi (energy).
+- **Moves:** walk, turn, moonwalk, groom, fly, startle, sing and dance, drawn by a jointed cut-out rig. The current
+  demo songs never trigger moonwalk, groom or fly.
+- **Beat rule (design):** regular loud beats would startle the fly all the time. The player shows the first startle and lets
+  him dance to the tempo while the beat goes on. The scores keep every event.
+- **Brain panel:** shows the neurons that fire at each moment, with their names, jobs and rates.
+
+<p align="center"><img src="docs/img/science.webp" width="760" alt="Brain panel with the active neuron groups listed by job"></p>
 
 ## How it works
+
+```mermaid
+flowchart LR
+  A[Your song] --> B[Antenna model<br/>JO neurons]
+  B --> C[Male nervous system<br/>166,700 neurons]
+  F[Virtual female<br/>smell and sight] --> C
+  C --> D[Scores, moves,<br/>meters]
+  C --> E[Answer song]
+  D --> P[Animated player]
+  E --> P
+  E --> J[Female brain<br/>139 thousand neurons]
+  J --> V[Accept or reject]
+  V --> P
+```
 
 1. `audio.py`: sound -> antenna filter -> firing rates of the Johnston's organ neurons (JO-A, JO-B, JO-D).
 2. `sim.py`: 166,700 neurons and 124 million synapses, LIF model of Shiu et al. 2024, 10 trials per condition, PyTorch.
 3. `readout.py`, `character.py`: 50 ms windows -> listening / courtship / song-motor scores, moves, moods, bubbles.
 4. `answer.py`: the answer song and a "beatbox" version.
 5. `female.py`: the female brain hears the answer song (139 thousand neurons, brain only).
-6. `app.py`, `web/`, `video.py`: static player (PixiJS), Gradio interface, 9:16 share video.
+6. `rig.py`, `app.py`, `web/`, `video.py`: jointed fly, static player (PixiJS), Gradio interface, 9:16 share video
+   (the video still uses the older sprite frames).
 
 ## Run it on Colab
 
 1. Open `sinek_duet.ipynb` in Colab (File > Upload notebook) and choose a GPU runtime (the free T4 is enough).
-2. Put the 12 images of `assets/raw/` into `MyDrive/sinek-duet/assets/raw/`.
+2. Copy `assets/raw/`, including its `rig/` folder, into `MyDrive/sinek-duet/assets/raw/`.
 3. Runtime > Run all, and approve the Google Drive dialog of cell 0.2. If mounting fails, the cell asks again.
 4. Finished steps are skipped because their results are on Drive. A first run downloads about 1.2 GB of MaleCNS data,
    60 MB of FlyWire data and a 170 MB background-removal model.
@@ -46,7 +106,7 @@ The player also runs without Colab: download `player.zip` from Drive, unzip it, 
 | Virtual female (smell and sight input to the male) | Modelled; constant input, calibrated so that pIP10 fires in silence |
 | Music, flirt and energy bars | Model output (labelled "ölçülen" in the app, meaning read from the simulation) |
 | Grumpy and funny bars | Events from the model, mapping is design |
-| Which move, when | Model output + design thresholds |
+| Which move, when | Model output + design thresholds; dancing to a regular beat is a display rule (design) |
 | Answer song: rhythm and mode | Model output; the 35 ms literature interval is used when the model has no rhythm |
 | Answer song: waveform | Synthetic (170 Hz pulses, 160 Hz sine) |
 | Beatbox | Musicalized, not biology |
@@ -82,6 +142,8 @@ The player also runs without Colab: download `player.zip` from Drive, unzip it, 
 
 Likely reasons: no gap junctions (hearing uses many), no spontaneous activity, uniform neuron parameters, missing
 neuromodulation. None of these was tested here. Full numbers are in `docs/PROGRESS.md` on Drive.
+
+The charts above come from the demo timelines (`stable` preset, 10 trials) and are drawn by `docs/figures.html`.
 
 ## Changes to the Shiu model (`SimConfig` flags)
 

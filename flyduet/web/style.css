@@ -91,3 +91,11 @@ footer { padding: 10px 16px 18px; color: var(--muted); font-size: 12px; }
   .sci-grid { grid-template-columns: 1fr; }
   .bubble { font-size: 14px; max-width: 70%; left: 30%; }
 }
+#own-hint { width: 100%; margin: 0; }
+#brain-now { min-height: 150px; }
+.bgroup { margin: 8px 0; font-size: 13px; }
+.bgroup b { display: block; }
+.bgroup i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.bgroup span { display: inline-block; margin-right: 12px; }
+.bgroup small { color: var(--muted); }
+.bgroup .off { color: var(--muted); }
