@@ -1,6 +1,15 @@
 # Sinek Düeti: Küçük Ama Efsane
 
-<p align="center"><img src="docs/img/dance.webp" width="640" alt="The cartoon fruit fly dances to the demo song while the female listens"></p>
+<p align="center"><img src="docs/img/hero.webp" width="100%" alt="Poster: the cartoon fruit fly flirts with the female fly"></p>
+
+<p align="center">
+<img src="https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white" alt="Python 3">
+<img src="https://img.shields.io/badge/simulation-PyTorch-EE4C2C?logo=pytorch&logoColor=white" alt="Simulation: PyTorch">
+<img src="https://img.shields.io/badge/runs%20on-Google%20Colab-F9AB00?logo=googlecolab&logoColor=white" alt="Runs on Google Colab">
+<img src="https://img.shields.io/badge/player-PixiJS%207-E72264" alt="Player: PixiJS 7">
+<img src="https://img.shields.io/badge/data-MaleCNS%20v1.0%20%2B%20FlyWire%20783-6f5bb5" alt="Data: MaleCNS v1.0 and FlyWire 783">
+<img src="https://img.shields.io/badge/FlyWire%20data-non--commercial%20only-555" alt="FlyWire data: non-commercial use only">
+</p>
 
 A cartoon fruit fly listens to your song, dances and answers with a courtship song. A simulation of the complete
 wiring diagram of a male fruit fly's nervous system (166,700 neurons, 124 million synapses) hears the music first, and its
@@ -9,8 +18,24 @@ neurons drive the show. At the end a female fly's brain (FlyWire 783) hears his 
 > **These are predictions of a connectome-based model, not measurements of a real fly.** How the character looks, and
 > some display rules, are design. The app labels which is which.
 
-[Which parts of the brain work?](#which-parts-of-the-brain-work) · [The app](#the-app) · [How it works](#how-it-works) ·
-[Run it](#run-it-on-colab) · [Results](#results-including-the-negative-ones) · [Licences](#data-licences-citations)
+<p align="center"><img src="docs/img/dance.webp" width="640" alt="The cartoon fruit fly dances to the demo song while the female listens"></p>
+
+| 166,700 | 124 million | 139 thousand | 10 |
+|:---:|:---:|:---:|:---:|
+| neurons in the male nervous system | synapses between them | neurons in the female brain | simulation trials per song |
+
+[Watch the brain listen](#watch-the-brain-listen) · [Which parts work?](#which-parts-of-the-brain-work) ·
+[From sound to neuron](#from-sound-to-neuron) · [What the fly does](#what-the-fly-does) · [The app](#the-app) ·
+[The character](#the-character) · [How it works](#how-it-works) · [Run it](#run-it-on-colab) ·
+[Results](#results-including-the-negative-ones) · [Repository](#repository) · [Licences](#data-licences-citations)
+
+## Watch the brain listen
+
+<p align="center"><img src="docs/img/brain_live.webp" width="860" alt="Animation: four seconds of the demo song and the neuron groups that fire, without and with the female"></p>
+
+Four seconds of the demo song at real speed, 50 ms per frame. On each beat the blue hearing neurons flash, and the Giant
+Fiber (orange) with them. On the right the virtual female is present: the pink song circuit in the nerve cord and the
+movement neurons stay active between the beats too.
 
 ## Which parts of the brain work?
 
@@ -35,9 +60,23 @@ the nerve cord and the turning and walking neurons fire when the virtual female 
 The song does not reach the courtship circuit in this model: adding music barely changes the pink bars. See
 [Results](#results-including-the-negative-ones).
 
+## From sound to neuron
+
+![Sound wave, firing rates of three antenna neuron groups, AMMC-B1 and the Giant Fiber over 3 seconds](docs/img/sound.png)
+
+The antenna model splits the song into frequency bands and turns them into firing rates. Steady tones fade and beats stand
+out, so the brain mostly hears the rhythm. The same pattern holds over the full 20 seconds:
+
 ![Listening score and Giant Fiber firing over 20 seconds of the demo song](docs/img/time.png)
 
 The listening score rises with each beat. Loud beats also fire the Giant Fiber.
+
+## What the fly does
+
+![Moves chosen by the model in the four demos, with startle events](docs/img/moves.png)
+
+Music alone only startles him. With the female present he turns almost all the time, even in silence. He sings once, for
+0.2 seconds, when he hears a synthetic fly song.
 
 ## The app
 
@@ -51,6 +90,37 @@ The listening score rises with each beat. Loud beats also fire the Giant Fiber.
 - **Bilim modu (science mode):** a checkbox that opens the scores and a brain map whose dots brighten with activity.
 
 <p align="center"><img src="docs/img/science.webp" width="760" alt="Science mode: scores over time and the brain map"></p>
+
+## The character
+
+Six mood cards. The app picks the card from the meters (design) and keeps it for at least 2 seconds.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/img/mood/capkin.webp" alt="Mood card: Çapkın"></td>
+<td width="33%"><img src="docs/img/mood/huysuz.webp" alt="Mood card: Huysuz"></td>
+<td width="33%"><img src="docs/img/mood/komik.webp" alt="Mood card: Komik"></td>
+</tr>
+<tr valign="top">
+<td><b>Çapkın</b> (flirty)<br>The flirt meter is highest; singing adds to it.</td>
+<td><b>Huysuz</b> (grumpy)<br>The grumpy meter is highest: little music heard, or many startles.</td>
+<td><b>Komik</b> (funny)<br>The funny meter is highest: many startle, moonwalk or groom events.</td>
+</tr>
+<tr>
+<td><img src="docs/img/mood/muzikten-etkilenir.webp" alt="Mood card: Müzikten etkilenir"></td>
+<td><img src="docs/img/mood/muzik-varsa-gelirim.webp" alt="Mood card: Müzik varsa gelirim"></td>
+<td><img src="docs/img/mood/aska-doyamiyorum.webp" alt="Mood card: Aşka doyamıyorum"></td>
+</tr>
+<tr valign="top">
+<td><b>Müzikten etkilenir</b> (moved by music)<br>The music meter is highest.</td>
+<td><b>Müzik varsa gelirim</b> (I come if there is music)<br>No music is heard.</td>
+<td><b>Aşka doyamıyorum</b> (can't get enough of love)<br>The female accepts. This has not happened yet: she rejects every song.</td>
+</tr>
+</table>
+
+![The cut-out parts of the fly with their joints, and the assembled fly](docs/img/parts.webp)
+
+The fly on stage is a paper-puppet rig: separate AI-made part images, joined and moved by `rig.js`.
 
 ## How it works
 
@@ -143,7 +213,8 @@ The player also runs without Colab: download `player.zip` from Drive, unzip it, 
 Likely reasons: no gap junctions (hearing uses many), no spontaneous activity, uniform neuron parameters, missing
 neuromodulation. None of these was tested here. Full numbers are in `docs/PROGRESS.md` on Drive.
 
-The charts above come from the demo timelines (`stable` preset, 10 trials) and are drawn by `docs/figures.html`.
+The charts above come from the demo timelines (`stable` preset, 10 trials). `docs/figures.html` draws them, and
+`docs/make_images.py` makes the brain animation and the character images.
 
 ## Changes to the Shiu model (`SimConfig` flags)
 
@@ -160,6 +231,22 @@ The charts above come from the demo timelines (`stable` preset, 10 trials) and a
 
 `base` has only the two sign flags at 0; `shiu` sets both to +1 and is epileptic on MaleCNS. The ideas behind the
 other flags come from the flyverse-core notes; no code was copied.
+
+## Repository
+
+```text
+sinek_duet.ipynb      the notebook: runs every stage on Colab
+flyduet/
+  data.py, celltypes.py, graph.py    connectome download, cell types, connectivity
+  audio.py, sim.py, readout.py       sound -> antenna -> simulation -> scores and moves
+  song.py                            score_song(): one song from start to finish
+  answer.py, female.py               answer song and the female brain
+  character.py, rig.py, sprites.py   meters, moods, speech bubbles and the drawn fly
+  app.py, video.py, web/             player, Gradio interface, share video
+  stage0.py ... stage6.py            experiments and checks, one file per stage
+assets/raw/           character art and rig parts
+docs/                 README images, the code that draws them, demo video script
+```
 
 ## Data, licences, citations
 

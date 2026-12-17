@@ -1,6 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>README figures</title>
 <!-- Draws the charts of README.md from the timelines of the built player (player.zip). Copy this file next to the
-     player's index.html, serve that folder (python3 -m http.server) and open /figures.html. -->
+     player's index.html, serve that folder (python3 -m http.server) and open /figures.html (or /figures.html#moves for one chart).
+     "sound" also needs sound.json: run docs/make_images.py first. -->
 <style>
 body{margin:0;background:#191919;color:#efefef;font:14px "Helvetica Neue",Arial,sans-serif;width:1200px}
 section{padding:26px 30px;background:#191919;width:1140px}h2{font-size:21px;margin:0 0 4px}p{margin:0 0 14px;color:#9c9c9c;line-height:1.45}
@@ -12,6 +13,10 @@ svg{display:block}text{font-family:"Helvetica Neue",Arial,sans-serif}
 <p>Mean firing rate per neuron (Hz), 20 s, mean of 10 simulation trials, stable preset. Same scale in all three columns.</p><svg></svg></section>
 <section id="time"><h2>The model hears every beat</h2>
 <p>Demo pop (120 BPM), fly alone. 50 ms windows, mean of 10 trials.</p><svg></svg></section>
+<section id="sound"><h2>From sound wave to escape neuron</h2>
+<p>First 3 s of the demo pop, fly alone. Antenna: model input, average of the group's frequency bands. Last two rows: simulated response.</p><svg></svg></section>
+<section id="moves"><h2>The female makes him turn. Only the fly song makes him sing.</h2>
+<p>The move the model chooses in each 20 s demo, before the display rule that shows dancing on a regular beat. Triangles: startle events (Giant Fiber).</p><svg></svg></section>
 <script>
 const G={hear:["Hearing","#338ced",["AMMC-B1 candidates","AMMC-B2/LN candidates","aPN1"]],
  move:["Movement commands","#d28e05",["jump: DNp01 (GF)","turn: DNa02","walk: DNp09","moonwalk: MDN","turn: DNa01"]],
@@ -54,5 +59,31 @@ panel(30,120,t.scores.listen,45,"#338ced","Listening score (z against silence)",
 panel(200,120,t.roles_hz["jump: DNp01 (GF)"],45,"#d28e05","Giant Fiber firing rate (Hz); triangles: startle events",[0,20,40]);
 for(const e of t.events.startle){const x=60+e/20*1070;s+=`<path d="M${x},332l5,9h-10z" fill="${INK}"/>`}
 for(let k=0;k<=20;k+=5)s+=T(60+k/20*1070,362,k+" s",{a:k==20?"end":"middle",f:SUB,s:12});
-put("time",1140,372,s);document.title="ready"})().catch(e=>document.title="ERR "+e.message);
+put("time",1140,372,s);
+// 4 sound (sound.json is written by docs/make_images.py)
+s="";const Q=await j("sound.json"),X0=250,XW=800,nw=Math.round(Q.dur/.05);let yy=10;
+const row=(h,name,sub,draw)=>{s+=T(0,yy+h/2-2,name,{w:600})+T(0,yy+h/2+16,sub,{f:SUB,s:12})+draw(yy,h);yy+=h+20};
+for(let b=0;b<=Q.dur;b+=.5)s+=`<line x1="${X0+b/Q.dur*XW}" x2="${X0+b/Q.dur*XW}" y1="4" y2="430" stroke="${GRID}"/>`+T(X0+b/Q.dur*XW,450,b+" s",{a:"middle",f:SUB,s:12});
+const wm=Math.max(...Q.wave.flat().map(Math.abs));
+row(70,"Sound wave","demo song",(y,h)=>`<path d="${Q.wave.map((v,i)=>`M${(X0+i/Q.wave.length*XW).toFixed(1)},${(y+h/2-v[1]/wm*h/2).toFixed(1)}V${(y+h/2-v[0]/wm*h/2).toFixed(1)}`).join("")}" stroke="#a8a8a8" stroke-width="1.2"/>`);
+const area=(a,c)=>(y,h)=>{const m=Math.max(...a),p=a.map((v,i)=>`${(X0+(i+.5)/a.length*XW).toFixed(1)},${(y+h-v/m*h).toFixed(1)}`).join("L");
+ return `<path d="M${X0},${y+h}L${p}L${X0+XW},${y+h}z" fill="${c}" fill-opacity=".18"/><path d="M${p}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/><line x1="${X0}" x2="${X0+XW}" y1="${y+h}" y2="${y+h}" stroke="#474747"/>`+T(X0+XW+12,y+12,"peak "+Math.round(m)+" Hz",{f:SUB,s:12})};
+row(50,"JO-B, antenna","low tones and rhythm",area(Q["JO-B"],"#338ced"));
+row(50,"JO-D, antenna","100-200 Hz",area(Q["JO-D"],"#338ced"));
+row(50,"JO-A, antenna","200-800 Hz",area(Q["JO-A"],"#338ced"));
+row(50,"AMMC-B1 candidates","first hearing station in the brain",area(t.roles_hz["AMMC-B1 candidates"].slice(0,nw),"#338ced"));
+row(50,"Giant Fiber","escape neuron",area(t.roles_hz["jump: DNp01 (GF)"].slice(0,nw),"#d28e05"));
+put("sound",1140,460,s);
+// 5 moves
+s="";const MC={turn:"#d28e05",walk:"#338ced",sing:"#e24d8b",idle:"#4a4a4a"},MX=270,MW=860;
+[["music_vf0","Demo pop","fly alone"],["music_vf1","Demo pop","female present"],["courtship_vf1","Synthetic fly song","female present"],["silence_vf1","Silence","female present"]].forEach(([c,a,b],i)=>{const y=30+i*78;s+=T(0,y+12,a,{w:600})+T(0,y+30,b,{f:SUB,s:13})+`<g id="mv-${c}"></g>`});
+for(let k=0;k<=20;k+=5)s+=T(MX+k/20*MW,345,k+" s",{a:k==20?"end":k?"middle":"start",f:SUB,s:12});
+[["turn","Turn"],["walk","Walk"],["sing","Sing (one wing out)"],["idle","No move neuron above threshold"]].reduce((x,[k,n])=>{s+=`<rect x="${x}" y="368" width="14" height="14" rx="3" fill="${MC[k]}"/>`+T(x+22,380,n);return x+n.length*7.4+56},0);
+put("moves",1140,390,s);
+for(const[i,c]of["music_vf0","music_vf1","courtship_vf1","silence_vf1"].entries()){const q=D[c]||await j(`songs/${c}/timeline.json`),y=30+i*78;let g="";
+ for(const m of q.moves){const x=MX+m.t0/20*MW,w=(m.t1-m.t0)/20*MW;g+=`<rect x="${x+1}" y="${y}" width="${Math.max(3,w-2)}" height="32" rx="3" fill="${MC[m.move]||(()=>{throw Error(m.move)})()}"/>`;if(m.move=="sing")g+=T(x+w/2,y-6,"sings 0.2 s",{a:"middle",s:13})}
+ for(const e of q.events.startle){const x=MX+e/20*MW;g+=`<path d="M${x},${y+37}l5,9h-10z" fill="${INK}"/>`}
+ document.getElementById("mv-"+c).innerHTML=g}
+const only=location.hash.slice(1);if(only)for(const e of document.querySelectorAll("section"))e.hidden=e.id!=only;
+document.title="ready"})().catch(e=>document.title="ERR "+e.message);
 </script>
