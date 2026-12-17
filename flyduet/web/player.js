@@ -42,6 +42,7 @@ async function boot() {
     $("science-panel").classList.toggle("hidden", !e.target.checked);
   };
   $("own-file").onchange = ownFile;
+  initUpload();
   await initStage();
   try {
     S.brain = await getJSON("brainmap.json");
@@ -64,14 +65,18 @@ async function loadSong(id) {
   pause(); S.pos = 0; S.ready = false;
   S.entry = S.songs.find((s) => s.id === id);
   status("Zaman çizelgesi yükleniyor…");
-  S.tl = await getJSON(`songs/${id}/timeline.json`);
+  const mine = S.entry.mine;  // a song added on this page
+  S.tl = mine ? mine.tl : await getJSON(`songs/${id}/timeline.json`);
   S.ctx = S.ctx || new (window.AudioContext || window.webkitAudioContext)();
   S.buf = { answers: {} };
   for (const [k, f] of Object.entries(S.tl.answer.files)) {
     try { S.buf.answers[k] = await decode(`songs/${id}/${f}`); } catch (e) { /* optional */ }
   }
   $("own").classList.add("hidden");
-  if (S.entry.audio) {
+  if (mine) {
+    S.buf.song = mine.buffer;
+    S.buf.offset = S.tl.song.segment_start_s;
+  } else if (S.entry.audio) {
     S.buf.song = await decode(`songs/${id}/${S.entry.audio}`);
     S.buf.offset = S.entry.audio_offset_s || 0;
   } else {
@@ -80,6 +85,9 @@ async function loadSong(id) {
   }
   prepare();
   S.ready = true;
+  S.brainAt = -1;
+  $("estimate-note").classList.toggle("hidden", !S.tl.estimate);
+  $("sci-tables").classList.toggle("hidden", !!S.tl.estimate);
   $("play").disabled = !S.buf.song;
   status(S.buf.song ? "Hazır." : "Şarkı dosyanı seç.");
   if (S.app) render(0);
@@ -98,6 +106,76 @@ async function ownFile(e) {
   S.buf.offset = S.tl.song.segment_start_s;
   $("play").disabled = false;
   status("Hazır.");
+}
+
+// ---------------------------------------------------------------- add a song --
+// The song is read and analysed in this browser (estimate.js); nothing is uploaded. Choosing a timeline.json of the
+// Colab notebook together with its song plays the full simulation instead of the estimate.
+async function initUpload() {
+  try {
+    S.model = await getJSON("estimator.json");
+    S.silence = await getJSON("songs/silence_vf1/timeline.json");
+  } catch (e) { return; }  // package without the estimator: the demo songs still play
+  $("add").classList.remove("hidden");
+  $("add-file").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+  $("add-female").onchange = () => { if (S.entry && S.entry.mine && S.tl.estimate) addEstimate(S.entry); };
+  const stage = document.querySelector(".stage-wrap");
+  for (const k of ["dragover", "dragleave", "drop"]) stage.addEventListener(k, (e) => {
+    e.preventDefault();
+    stage.classList.toggle("drop", k === "dragover");
+    if (k === "drop") addFiles([...e.dataTransfer.files]);
+  });
+}
+
+async function addFiles(files) {
+  const json = files.find((f) => /\.json$/i.test(f.name)), song = files.find((f) => f !== json);
+  if (!song) { status(json ? "timeline.json ile birlikte şarkı dosyasını da seç." : ""); return; }
+  pause();
+  status("Şarkı okunuyor…");
+  S.ctx = S.ctx || new (window.AudioContext || window.webkitAudioContext)();
+  const data = await song.arrayBuffer();
+  let buffer;
+  try { buffer = await S.ctx.decodeAudioData(data.slice(0)); } catch (e) { status("Bu dosya açılamadı. MP3, WAV veya M4A dene."); return; }
+  if (buffer.duration < 3) { status("Şarkı çok kısa: en az 3 saniye olmalı."); return; }
+  const entry = { id: "mine-" + Date.now(), title: "🎵 " + song.name.replace(/\.[^.]+$/, ""), mine: { buffer, tl: null } };
+  if (json) {
+    const text = await json.text();
+    let tl = null;
+    try { tl = JSON.parse(text); } catch (e) { /* reported below */ }
+    if (!tl || !tl.t_s || !tl.character || !tl.roles_hz || /</.test(text)) { status("Bu dosya, not defterinin ürettiği timeline.json değil."); return; }
+    if (await sha256(data) !== tl.song.sha256) { status("timeline.json bu şarkıya ait değil."); return; }
+    tl.answer.files = {};  // the answer songs stay in Colab
+    entry.mine.tl = tl;
+    await showMine(entry);
+  } else await addEstimate(entry);
+}
+
+async function addEstimate(entry) {
+  pause();
+  status("Sinek şarkını dinliyor…");
+  await new Promise((ok) => setTimeout(ok, 30));  // let the message appear
+  const b = entry.mine.buffer, fs = b.sampleRate, x = new Float32Array(b.length);
+  for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).forEach((v, i) => { x[i] += v / b.numberOfChannels; });
+  const [at, len] = Estimate.pickSegment(x, fs);
+  const off = new OfflineAudioContext(1, Math.floor(len / fs * Estimate.FS), Estimate.FS);
+  const seg = off.createBuffer(1, len, fs), src = off.createBufferSource();
+  seg.copyToChannel(x.subarray(at, at + len), 0);
+  src.buffer = seg; src.connect(off.destination); src.start();
+  const samples = (await off.startRendering()).getChannelData(0);
+  entry.mine.tl = Estimate.timeline(samples, $("add-female").checked, S.model, S.silence, at / fs);
+  await showMine(entry);
+}
+
+async function showMine(entry) {
+  if (!S.songs.includes(entry)) { S.songs.push(entry); $("song").add(new Option(entry.title, entry.id)); }
+  $("song").value = entry.id;
+  await loadSong(entry.id);
+  status("Hazır: ▶ Çal'a bas.");
+}
+
+async function sha256(data) {
+  if (!crypto.subtle) return null;
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ------------------------------------------------------------------- audio --
@@ -190,7 +268,8 @@ function prepare() {
   if (S.femaleLabel) S.femaleLabel.text = S.fem ? (vf.on ? "sanal dişi + dişi jüri" : "dişi jüri") : "sanal dişi";
   $("jury-note").classList.toggle("hidden", !S.fem);
   buildJury();
-  $("sci-model").textContent =
+  $("sci-model").textContent = tl.estimate ? `Hızlı tahmin. Bölüm: ${tl.song.segment_start_s.toFixed(0)}. saniyeden ` +
+    `${tl.song.segment_s.toFixed(0)} s (en yüksek sesli). Tempo ${tl.song.tempo_bpm ?? "?"} BPM (sinyal işleme).` :
     `Model: ${tl.model.connectome}, ön ayar ${tl.model.preset}, dt ${tl.model.dt_ms} ms, ${tl.model.trials} deneme, ` +
     `tohum ${tl.model.seed}. Sanal dişi: ${vf.on ? "açık, " + vf.rate_hz + " Hz (" + vf.inputs.join(", ") + ")" : "kapalı"}. ` +
     `Karşılaştırma: ${tl.model.baseline}. Bölüm: ${tl.song.segment_start_s} s'den ${tl.song.segment_s} s ` +
@@ -269,31 +348,29 @@ async function initStage() {
   el.appendChild(S.app.view);
   S.bg = new PIXI.Graphics();
   S.app.stage.addChild(S.bg);
-  try {
-    S.sheet = await PIXI.Assets.load("sprites/atlas.json");
-  } catch (e) { status("Sprite atlası bulunamadı."); }
-  try {
-    const tex = await PIXI.Assets.load("sprites/female.png");
-    S.femaleSprite = new PIXI.Sprite(tex);
-    S.femaleSprite.anchor.set(0.5, 0.97);
-    S.app.stage.addChild(S.femaleSprite);
-  } catch (e) { S.femaleSprite = null; }
+  PIXI.Assets.setPreferences({ preferWorkers: false });  // workers are blocked on some hosts
+  if (!new URLSearchParams(location.search).has("sprites")) {
+    try { S.rig = await FlyRig.load("rig/"); } catch (e) { console.warn("rig not loaded, using the sprite atlas", e); }
+  }
+  if (!S.rig) {  // older look: frames of the sprite atlas
+    try { S.sheet = await PIXI.Assets.load("sprites/atlas.json"); } catch (e) { status("Sprite atlası bulunamadı."); }
+  }
+  if (S.rig && S.rig.female) {  // the whole female from the love card, moved by FlyRig.femalePose
+    S.femaleSprite = new PIXI.Sprite(S.rig.female.tex);
+    S.femaleSprite.anchor.set(S.rig.female.anchor[0], S.rig.female.anchor[1]);
+    S.femaleRig = true;
+  } else {
+    try {
+      S.femaleSprite = new PIXI.Sprite(await PIXI.Assets.load("sprites/female.png"));
+      S.femaleSprite.anchor.set(0.5, 0.97);
+    } catch (e) { S.femaleSprite = null; }
+  }
+  if (S.femaleSprite) S.app.stage.addChild(S.femaleSprite);
   S.fly = new PIXI.Sprite(PIXI.Texture.EMPTY);
   S.fly.anchor.set(0.5, S.sheet ? S.sheet.data.meta.foot_y / S.sheet.data.meta.cell : 0.95);
+  S.fly.visible = !S.rig;
   S.app.stage.addChild(S.fly);
-  if (!new URLSearchParams(location.search).has("sprites")) {
-    try {
-      S.rig = await FlyRig.load("rig/");
-      S.app.stage.addChild(S.rig.root);
-      S.fly.visible = false;
-      if (S.rig.female) {  // the whole female from the love card, moved by FlyRig.femalePose
-        if (!S.femaleSprite) { S.femaleSprite = new PIXI.Sprite(); S.app.stage.addChildAt(S.femaleSprite, 1); }
-        S.femaleSprite.texture = S.rig.female.tex;
-        S.femaleSprite.anchor.set(S.rig.female.anchor[0], S.rig.female.anchor[1]);
-        S.femaleRig = true;
-      }
-    } catch (e) { S.rig = null; console.warn("rig not loaded, using the sprite atlas", e); }
-  }
+  if (S.rig) S.app.stage.addChild(S.rig.root);
   S.notes = new PIXI.Container();
   S.app.stage.addChild(S.notes);
   S.femaleLabel = new PIXI.Text("sanal dişi", { fill: "#ff9cc6", fontSize: 13, fontFamily: "Trebuchet MS" });
@@ -456,6 +533,7 @@ function render(t) {
   mood(fin !== null && S.fem.verdict.decision === "accept" ? "aska-doyamiyorum" : c.mood[w]);
   bubble(t, fin);
   $("progress-bar").style.width = `${Math.min(100, (100 * t) / (n * win))}%`;
+  if (w !== S.brainAt) { S.brainAt = w; brain(w); }  // always on: the working neurons are part of the show
   if (!$("science-panel").classList.contains("hidden")) science(t, w, clip);
 }
 
@@ -573,23 +651,53 @@ function science(t, w, clip) {
     `(${ipi.measured_ipi_ms && ipi.strength >= 0.1 ? "modelden ölçülen" : "literatür varsayılanı"}) · ` +
     `şarkı eşiği ${tl.answer.sing_rule.threshold_z} z, şarkı motoru en fazla ${tl.answer.sing_rule.max_song_motor_z} z</div>`;
   $("sci-now").innerHTML = html;
-  brain(w, roles);
 }
 
-function brain(w, active) {
-  const cv = $("sci-brain"), g = cv.getContext("2d"), b = S.brain;
+// Recorded groups by job, for the brain map: [title, colour, {role: what it does}]. The colours stay apart for
+// colour-blind viewers. Groups that are not listed here are drawn as silent grey dots.
+const BRAIN_GROUPS = [
+  ["İşitme", "#338ced", { "AMMC-B1 candidates": "ilk işitme nöronları", "AMMC-B2/LN candidates": "işitme, baskılayıcı",
+    aPN1: "şarkıyı beyne taşıyan", vPN1: "şarkı işitme", vpoEN: "şarkı işitme", WED118: "işitme ara durağı" }],
+  ["Hareket komutu", "#d28e05", { "jump: DNp01 (GF)": "dev lif, irkilip kaçma", "turn: DNa02": "dönme", "turn: DNa01": "dönme",
+    "walk: DNp09": "ileri yürüme", "moonwalk: MDN": "geri yürüme", "groom: DNg11": "temizlenme",
+    "groom: aDN1/aDN2": "anten temizleme", "fly: DNg02": "uçuş", "fly: DNa08": "uçuş" }],
+  ["Kur ve şarkı", "#e24d8b", { "P1 (pC1_*)": "kur kararı", pIP10: "şarkı komutu", pMP2: "şarkı komutu", DNp13: "kur, inen nöron",
+    dPR1: "pulse şarkı devresi", vPR6: "pulse şarkı devresi", TN1a: "sine şarkı devresi", vPR9: "şarkı devresi", dMS2: "şarkı devresi",
+    vMS11: "şarkı devresi", vMS12: "şarkı devresi", vPR13: "şarkı devresi", dMS1: "şarkı devresi", "wing direct MNs": "kanat kasları" }],
+];
+const FIRING_HZ = 0.5;   // a group counts as firing above this mean rate per neuron (design)
+const BRAIN_SMOOTH = 5;  // windows (250 ms) averaged, so the map glows instead of flickering
+
+function brain(w) {
+  const cv = $("sci-brain"), g = cv.getContext("2d"), b = S.brain, k = cv.width / 420;
   if (!b || !S.brainImg) return;
   g.clearRect(0, 0, cv.width, cv.height);
   g.drawImage(S.brainImg, 0, 0, cv.width, cv.height);
-  for (const [role, pts] of Object.entries(b.roles)) {
-    const z = (S.tl.roles_z_vs_alone[role] || S.tl.roles_z[role] || [0])[w] || 0;
-    const a = Math.max(0.15, Math.min(1, z / 5));
-    const on = active.includes(role);
-    g.fillStyle = on ? `rgba(255,111,174,${a})` : `rgba(242,193,78,${a})`;
-    const r = on ? 4.5 : 2.5;
-    for (const [x, y] of pts) { g.beginPath(); g.arc(x * cv.width, y * cv.height, r, 0, 7); g.fill(); }
+  const rate = (role) => {
+    const v = S.tl.roles_hz[role];
+    if (!v) return 0;
+    const part = v.slice(Math.max(0, w - BRAIN_SMOOTH + 1), w + 1);
+    return part.reduce((x, y) => x + y, 0) / part.length;
+  };
+  g.fillStyle = "rgba(150,140,155,.45)";
+  for (const pts of Object.values(b.roles)) for (const [x, y] of pts) g.fillRect(x * cv.width - k, y * cv.height - k, 2 * k, 2 * k);
+  let html = "";
+  for (const [title, col, roles] of BRAIN_GROUPS) {
+    const on = Object.keys(roles).map((r) => [r, rate(r)]).filter((x) => x[1] >= FIRING_HZ).sort((x, y) => y[1] - x[1]);
+    for (const [r, hz] of on) {
+      const rad = (2 + 1.3 * Math.sqrt(hz)) * k;
+      for (const [x, y] of b.roles[r] || []) {
+        g.fillStyle = col + "40"; g.beginPath(); g.arc(x * cv.width, y * cv.height, rad * 1.9, 0, 7); g.fill();
+        g.fillStyle = col; g.beginPath(); g.arc(x * cv.width, y * cv.height, rad, 0, 7); g.fill();
+      }
+    }
+    html += `<div class="bgroup"><b><i style="background:${col}"></i>${title}</b> ` +
+      (on.length ? on.map(([r, hz]) => `<span>${r.replace(/^.*: /, "")} <small>${roles[r]}, ${hz.toFixed(1)} Hz</small></span>`).join("")
+                 : "<span class='off'>sessiz</span>") + "</div>";
   }
-  $("brain-note").textContent = b.note;
+  $("brain-now").innerHTML = html;
+  $("brain-note").textContent = "Hücre gövdelerinin gerçek konumu (MaleCNS v1.0). Büyük nokta = daha hızlı ateşleme (model, son 250 ms); gri = sessiz." +
+    (S.tl.estimate ? " Bu şarkıda işitme nöronları ve Giant Fiber hızlı tahmin, diğerleri kayıttan." : "");
 }
 
 function status(s) { $("status").textContent = s; }

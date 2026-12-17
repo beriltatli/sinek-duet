@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Küçük Ama Efsane</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pixi/unsafe-eval@7.4.2/dist/unsafe-eval.min.js"></script>
 </head>
 <body>
 <header>
@@ -23,18 +25,13 @@
     <div id="now" class="now"></div>
   </section>
 
-  <aside class="cards">
-    <div class="feature-card">
-      <h2>ÖZELLİKLER</h2>
-      <div id="bars"></div>
-      <p class="slogan">Küçük Ama Efsane! ♡</p>
-    </div>
-    <figure class="mood">
-      <img id="mood-img" alt="">
-      <figcaption id="mood-title"></figcaption>
-    </figure>
-  </aside>
-</main>
+  <div class="panel">
+<section id="add" class="add hidden">
+  <label class="pick">＋ Kendi şarkını ekle
+    <input type="file" id="add-file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.json" multiple></label>
+  <label class="toggle"><input type="checkbox" id="add-female" checked> Dişi sahnede</label>
+  <span class="small">Şarkın bu cihazdan çıkmaz. En yüksek sesli 20 saniyesi çalınır. Dosyayı sahneye de bırakabilirsin.</span>
+</section>
 
 <section class="controls">
   <label>Şarkı <select id="song"></select></label>
@@ -53,8 +50,33 @@
     Bu şarkının sesi pakette yok (telif). Aynı dosyayı seç:
     <input type="file" id="own-file" accept="audio/*">
   </div>
+  <p id="estimate-note" class="own hidden"><b>Hızlı tahmin:</b> tam beyin simülasyonu değil. İşitme nöronları ve Giant Fiber
+    demo simülasyonlarından öğrenilen basit bir modelle hesaplandı, diğer nöronlar kayıtlı sessizlik simülasyonundan.
+    Demo seslerine benzemeyen şarkılarda yanılabilir. Tam simülasyon için <code>sinek_duet.ipynb</code>'yi Colab'da
+    çalıştır; çıkan <code>timeline.json</code>'ı şarkıyla birlikte buraya ekleyebilirsin.</p>
   <div class="progress"><div id="progress-bar"></div></div>
 </section>
+  </div>
+
+  <aside class="cards">
+    <div class="feature-card">
+      <h2>ÖZELLİKLER</h2>
+      <div id="bars"></div>
+      <p class="slogan">Küçük Ama Efsane! ♡</p>
+    </div>
+    <figure class="mood">
+      <img id="mood-img" alt="">
+      <figcaption id="mood-title"></figcaption>
+    </figure>
+  </aside>
+
+  <section class="brain-card">
+    <h2>Beyninde şu an çalışan nöronlar</h2>
+    <canvas id="sci-brain" width="840" height="840" role="img" aria-label="Beyin ve sinir kordonu haritası"></canvas>
+    <div id="brain-now"></div>
+    <p id="brain-note" class="small"></p>
+  </section>
+</main>
 
 <section id="science-panel" class="science hidden">
   <div class="sci-grid">
@@ -64,12 +86,8 @@
       <h3>Skorlar (z, sessizliğe göre)</h3>
       <canvas id="sci-scores" width="640" height="200"></canvas>
     </div>
-    <div>
-      <h3>Beyin haritası <small>(soma konumları, önden 2B)</small></h3>
-      <canvas id="sci-brain" width="420" height="420"></canvas>
-      <p id="brain-note" class="small"></p>
-    </div>
   </div>
+  <div id="sci-tables">
   <h3>Erkek ve dişi yan yana</h3>
   <table class="measured"><tbody id="sci-jury"></tbody></table>
   <h3>Ne ölçüldü / ne modellendi</h3>
@@ -77,6 +95,7 @@
     <thead><tr><th>Ekranda</th><th>Kaynağı</th><th>Tür</th></tr></thead>
     <tbody id="sci-table"></tbody>
   </table>
+  </div>
   <p id="sci-model" class="small"></p>
 </section>
 
@@ -85,6 +104,7 @@
   kullanım) konnektomları üzerinde Shiu ve ark. 2024 tarzı LIF modeli. Ayrıntılar README'de.
 </footer>
 <script src="rig.js"></script>
+<script src="estimate.js"></script>
 <script src="player.js"></script>
 </body>
 </html>

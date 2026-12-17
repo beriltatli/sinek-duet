@@ -80,16 +80,20 @@ Music alone only startles him. With the female present he turns almost all the t
 
 ## The app
 
-![The player: stage, meters, mood card and controls](docs/img/app.webp)
+![The website: stage, controls, meters, mood card and the live brain panel](docs/img/website.webp)
 
 - **Meters:** Çapkınlık (flirt), Huysuzluk (grumpy), Müzik Hissi (music), Komiklik (funny) and Yaşam Enerjisi (energy).
 - **Moves:** walk, turn, moonwalk, groom, fly, startle, sing and dance, drawn by a jointed cut-out rig. The current
   demo songs never trigger moonwalk, groom or fly.
 - **Beat rule (design):** regular loud beats would startle the fly all the time. The player shows the first startle and lets
   him dance to the tempo while the beat goes on. The scores keep every event.
-- **Bilim modu (science mode):** a checkbox that opens the scores and a brain map whose dots brighten with activity.
-
-<p align="center"><img src="docs/img/science.webp" width="760" alt="Science mode: scores over time and the brain map"></p>
+- **Brain panel:** always open. It shows the neuron groups that fire at each moment, with their jobs and rates.
+- **Your own song:** add a file on the page, or drop it on the stage. It never leaves your device. The page shows a fast
+  estimate: the antenna model runs in the browser, a linear fit to the demo simulations gives the hearing neurons and the
+  Giant Fiber, and all other groups replay the recorded silence run. It can be wrong for songs unlike the demos; on a kind
+  of sound it was not fitted to, the Giant Fiber estimate correlates 0.90 to 0.98 with the simulation, but AMMC-B1 only
+  0.56 to 0.93 and aPN1 0.26 to 0.90. For the full simulation use Colab, then add its `timeline.json` together with the song.
+- **Bilim modu (science mode):** a checkbox that opens the scores and the table of what is measured and what is design.
 
 ## The character
 
@@ -164,6 +168,16 @@ tl = song.score_song("/content/drive/MyDrive/sinek-duet/songs/my_song.mp3", jury
 
 The player also runs without Colab: download `player.zip` from Drive, unzip it, then
 `cd player && python3 -m http.server 8000` and open http://localhost:8000. It contains only self-made sounds.
+
+## Build the website
+
+```bash
+python3 -m flyduet.website path/to/player site      # path/to/player = the unzipped player.zip
+cd site && python3 -m http.server 8000              # open http://localhost:8000
+```
+
+`site/` is a static folder: it needs no server code and no GPU, so any web host can serve it. After new demo simulations,
+refit the fast estimate with `python3 -m flyduet.estimate path/to/player`.
 
 ## What is measured, what is modelled, what is design
 
@@ -243,6 +257,7 @@ flyduet/
   answer.py, female.py               answer song and the female brain
   character.py, rig.py, sprites.py   meters, moods, speech bubbles and the drawn fly
   app.py, video.py, web/             player, Gradio interface, share video
+  estimate.py, website.py            fast estimate for the browser, website builder
   stage0.py ... stage6.py            experiments and checks, one file per stage
 assets/raw/           character art and rig parts
 docs/                 README images, the code that draws them, demo video script

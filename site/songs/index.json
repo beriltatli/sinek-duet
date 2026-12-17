@@ -1,0 +1,42 @@
+[
+ {
+  "id": "music_vf1",
+  "title": "Demo pop (sentetik, 120 BPM), dişi sahnede",
+  "audio": "song.wav",
+  "audio_offset_s": 0.0,
+  "sha256": "0c08e361239d4d82245491a1f66810da8ca9e8794804979666a8911a1d918446",
+  "preset": "stable",
+  "virtual_female": true,
+  "self_made": true
+ },
+ {
+  "id": "music_vf0",
+  "title": "Demo pop (sentetik, 120 BPM), tek başına",
+  "audio": "song.wav",
+  "audio_offset_s": 0.0,
+  "sha256": "0c08e361239d4d82245491a1f66810da8ca9e8794804979666a8911a1d918446",
+  "preset": "stable",
+  "virtual_female": false,
+  "self_made": true
+ },
+ {
+  "id": "courtship_vf1",
+  "title": "Sinek kur şarkısı (sentetik), dişi sahnede",
+  "audio": "song.wav",
+  "audio_offset_s": 0.0,
+  "sha256": "ff47e5cf486c91b161af3c71f4182013c034993a8f69854c77650571be7e1b1b",
+  "preset": "stable",
+  "virtual_female": true,
+  "self_made": true
+ },
+ {
+  "id": "silence_vf1",
+  "title": "Sessizlik, dişi sahnede",
+  "audio": "song.wav",
+  "audio_offset_s": 0.0,
+  "sha256": "a69b653e1f690753513f7708e55534cdb92aa4e9edda91948d071204e985594d",
+  "preset": "stable",
+  "virtual_female": true,
+  "self_made": true
+ }
+]

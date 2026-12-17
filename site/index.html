@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Küçük Ama Efsane</title>
+<meta name="claude:search" content="Türkçe, etkileşimli bir sayfa: çizgi film meyve sineği şarkıyı dinler ve dans eder, yanında beyninde çalışan nöronlar canlı görünür. Demo şarkı seçilir ya da kendi şarkın eklenir. Koyu sahne, konnektom modeli, sinek düeti.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pixi/unsafe-eval@7.4.2/dist/unsafe-eval.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Küçük Ama Efsane <span>Sinek Düeti</span></h1>
+  <p class="honest">Konnektom tabanlı model (MaleCNS v1.0) ne öngörüyorsa onu gösterir; bu gerçek bir sineğin
+    ölçülmüş davranışı değildir. Karakter çizgi film: hareketin seçimi simülasyondan, görüntüsü tasarımdan.</p>
+  <p id="jury-note" class="honest hidden">Dişi jüri: FlyWire 783 dişi beyni erkeğin cevap şarkısını dinler. Gerçek
+    dişinin kabulü koku ve görüntüye de bağlıdır; burada yalnızca şarkının payı ölçülüyor.</p>
+</header>
+
+<main>
+  <section class="stage-wrap">
+    <div id="stage"></div>
+    <div id="bubble" class="bubble hidden"><span class="text"></span><small class="why"></small></div>
+    <div id="now" class="now"></div>
+  </section>
+
+  <div class="panel">
+<section id="add" class="add hidden">
+  <label class="pick">＋ Kendi şarkını ekle
+    <input type="file" id="add-file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.json" multiple></label>
+  <label class="toggle"><input type="checkbox" id="add-female" checked> Dişi sahnede</label>
+  <span class="small">Şarkın bu cihazdan çıkmaz. En yüksek sesli 20 saniyesi çalınır. Dosyayı sahneye de bırakabilirsin.</span>
+</section>
+
+<section class="controls">
+  <label>Şarkı <select id="song"></select></label>
+  <button id="play" disabled>▶ Çal</button>
+  <label>Sineğin cevabı
+    <select id="answer">
+      <option value="">Kapalı</option>
+      <option value="fly" selected>Sinek şarkısı</option>
+      <option value="fly_octave_up">Bir oktav yukarı</option>
+      <option value="beatbox">Beatbox (müzikalleştirilmiş)</option>
+    </select>
+  </label>
+  <label class="toggle"><input type="checkbox" id="science"> Bilim modu</label>
+  <span id="status"></span>
+  <div id="own" class="own hidden">
+    Bu şarkının sesi pakette yok (telif). Aynı dosyayı seç:
+    <input type="file" id="own-file" accept="audio/*">
+  </div>
+  <p id="estimate-note" class="own hidden"><b>Hızlı tahmin:</b> tam beyin simülasyonu değil. İşitme nöronları ve Giant Fiber
+    demo simülasyonlarından öğrenilen basit bir modelle hesaplandı, diğer nöronlar kayıtlı sessizlik simülasyonundan.
+    Demo seslerine benzemeyen şarkılarda yanılabilir. Tam simülasyon için <code>sinek_duet.ipynb</code>'yi Colab'da
+    çalıştır; çıkan <code>timeline.json</code>'ı şarkıyla birlikte buraya ekleyebilirsin.</p>
+  <div class="progress"><div id="progress-bar"></div></div>
+</section>
+  </div>
+
+  <aside class="cards">
+    <div class="feature-card">
+      <h2>ÖZELLİKLER</h2>
+      <div id="bars"></div>
+      <p class="slogan">Küçük Ama Efsane! ♡</p>
+    </div>
+    <figure class="mood">
+      <img id="mood-img" alt="">
+      <figcaption id="mood-title"></figcaption>
+    </figure>
+  </aside>
+
+  <section class="brain-card">
+    <h2>Beyninde şu an çalışan nöronlar</h2>
+    <canvas id="sci-brain" width="840" height="840" role="img" aria-label="Beyin ve sinir kordonu haritası"></canvas>
+    <div id="brain-now"></div>
+    <p id="brain-note" class="small"></p>
+  </section>
+</main>
+
+<section id="science-panel" class="science hidden">
+  <div class="sci-grid">
+    <div>
+      <h3>Şu an</h3>
+      <div id="sci-now"></div>
+      <h3>Skorlar (z, sessizliğe göre)</h3>
+      <canvas id="sci-scores" width="640" height="200"></canvas>
+    </div>
+  </div>
+  <div id="sci-tables">
+  <h3>Erkek ve dişi yan yana</h3>
+  <table class="measured"><tbody id="sci-jury"></tbody></table>
+  <h3>Ne ölçüldü / ne modellendi</h3>
+  <table class="measured">
+    <thead><tr><th>Ekranda</th><th>Kaynağı</th><th>Tür</th></tr></thead>
+    <tbody id="sci-table"></tbody>
+  </table>
+  </div>
+  <p id="sci-model" class="small"></p>
+</section>
+
+<footer>
+  MaleCNS v1.0 (Berg ve ark. 2026) ve FlyWire 783 (Dorkenwald ve ark. 2024; Schlegel ve ark. 2024; ticari olmayan
+  kullanım) konnektomları üzerinde Shiu ve ark. 2024 tarzı LIF modeli. Ayrıntılar README'de.
+</footer>
+<script src="rig.js"></script>
+<script src="estimate.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

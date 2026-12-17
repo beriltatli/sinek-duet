@@ -1,0 +1,255 @@
+{
+ "version": 3,
+ "parts": {
+  "body": {
+   "file": "body.png",
+   "size": [
+    586,
+    640
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "aspect": 0.9151
+  },
+  "wing": {
+   "file": "wing.png",
+   "size": [
+    640,
+    252
+   ],
+   "anchor": [
+    0.0255,
+    0.3855
+   ],
+   "aspect": 2.5429
+  },
+  "leg_upper": {
+   "file": "leg_upper.png",
+   "size": [
+    140,
+    453
+   ],
+   "anchor": [
+    0.6429,
+    0.0505
+   ],
+   "aspect": 0.3091,
+   "frac_of_leg": 0.4835,
+   "knee": [
+    0.4964,
+    0.9492
+   ]
+  },
+  "leg_lower": {
+   "file": "leg_lower.png",
+   "size": [
+    91,
+    526
+   ],
+   "anchor": [
+    0.4945,
+    0.0373
+   ],
+   "aspect": 0.173,
+   "frac_of_leg": 0.5614
+  },
+  "front_leg_upper": {
+   "file": "front_leg_upper.png",
+   "size": [
+    195,
+    485
+   ],
+   "anchor": [
+    0.5846,
+    0.0455
+   ],
+   "aspect": 0.4021,
+   "frac_of_leg": 0.4741,
+   "knee": [
+    0.5385,
+    0.9485
+   ]
+  },
+  "front_leg_lower": {
+   "file": "front_leg_lower.png",
+   "size": [
+    178,
+    584
+   ],
+   "anchor": [
+    0.3539,
+    0.0386
+   ],
+   "aspect": 0.3048,
+   "frac_of_leg": 0.5709
+  },
+  "hp_band": {
+   "file": "hp_band.png",
+   "size": [
+    640,
+    367
+   ],
+   "anchor": [
+    0.4993,
+    0.985
+   ],
+   "ends": [
+    0.0518,
+    0.9469
+   ],
+   "aspect": 1.7435
+  },
+  "hp_cup_l": {
+   "file": "hp_cup_l.png",
+   "size": [
+    308,
+    378
+   ],
+   "anchor": [
+    0.1169,
+    0.02
+   ],
+   "aspect": 0.8148,
+   "src_h": 378
+  },
+  "hp_cup_r": {
+   "file": "hp_cup_r.png",
+   "size": [
+    307,
+    473
+   ],
+   "anchor": [
+    0.8811,
+    0.02
+   ],
+   "aspect": 0.649,
+   "src_h": 473
+  },
+  "female": {
+   "file": "female.png",
+   "size": [
+    555,
+    640
+   ],
+   "anchor": [
+    0.4508,
+    0.985
+   ],
+   "aspect": 0.8676
+  }
+ },
+ "body_attach": {
+  "wing": [
+   0.13,
+   0.43
+  ],
+  "legs": [
+   [
+    0.44,
+    0.59
+   ],
+   [
+    0.36,
+    0.64
+   ],
+   [
+    0.27,
+    0.67
+   ]
+  ],
+  "far_offset": [
+   0.05,
+   -0.03
+  ],
+  "head": [
+   0.62,
+   0.35
+  ]
+ },
+ "scale": {
+  "wing": 0.9,
+  "leg": 0.6,
+  "front_leg": 0.7
+ },
+ "headphones": {
+  "joint_l": [
+   0.245,
+   0.035
+  ],
+  "joint_r": [
+   1.03,
+   0.37
+  ],
+  "band": 0.165,
+  "cup": 0.19
+ },
+ "note": "Cut-out rig: the AI-made part images are design; every motion is driven by the timeline.",
+ "report": {
+  "body": {
+   "source_px": [
+    1152,
+    864
+   ],
+   "background": [
+    255,
+    255,
+    255
+   ],
+   "crop_px": [
+    647,
+    707
+   ],
+   "mean_alpha": 0.479
+  },
+  "wing": {
+   "source_px": [
+    1344,
+    756
+   ],
+   "background": [
+    129,
+    129,
+    129
+   ],
+   "crop_px": [
+    1096,
+    431
+   ],
+   "mean_alpha": 0.434
+  },
+  "leg": {
+   "source_px": [
+    864,
+    1152
+   ],
+   "background": [
+    255,
+    255,
+    255
+   ],
+   "crop_px": [
+    144,
+    937
+   ],
+   "mean_alpha": 0.387
+  },
+  "front_leg": {
+   "source_px": [
+    864,
+    1152
+   ],
+   "background": [
+    255,
+    255,
+    255
+   ],
+   "crop_px": [
+    223,
+    1023
+   ],
+   "mean_alpha": 0.354
+  }
+ }
+}
